@@ -1,0 +1,454 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f5f7;
+  color: #222;
+}
+
+/* Top navigation */
+
+.topbar {
+  height: 64px;
+  background: #ffffff;
+  border-bottom: 1px solid #ddd;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 40px;
+  position: sticky;
+  top: 0;
+}
+
+.brand {
+  font-size: 24px;
+  font-weight: bold;
+}
+
+/* Main application */
+
+.app-layout {
+  max-width: 1000px;
+  margin: 32px auto;
+  padding: 0 20px;
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 32px;
+}
+
+/* Sidebar */
+
+.sidebar {
+  background: #ffffff;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 20px;
+  height: fit-content;
+}
+
+.profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #eee;
+}
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #333;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.profile-summary p {
+  margin: 4px 0 0;
+  color: #777;
+  font-size: 14px;
+}
+
+.sidebar-links {
+  list-style: none;
+  padding: 12px 0 0;
+  margin: 0;
+}
+
+.sidebar-links li {
+  padding: 10px 0;
+}
+
+/* Feed */
+
+.feed {
+  min-width: 0;
+}
+
+.create-post {
+  background: #ffffff;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 20px;
+}
+
+.create-post h2 {
+  margin-top: 0;
+  font-size: 18px;
+}
+
+.create-post textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 12px;
+  font: inherit;
+}
+
+.create-post button {
+  margin-top: 12px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: #222;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.create-post button:hover {
+  background: #444;
+}
+
+.feed-title {
+  margin: 28px 0 16px;
+  font-size: 20px;
+}
+
+.post {
+  background: #ffffff;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.post-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.post-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #e6e6e6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.post-header span {
+  display: block;
+  margin-top: 3px;
+  color: #777;
+  font-size: 14px;
+}
+
+.post-content {
+  margin: 16px 0;
+  line-height: 1.5;
+}
+
+.post-actions {
+  border-top: 1px solid #eee;
+  padding-top: 12px;
+  display: flex;
+  gap: 12px;
+}
+
+.post-actions button {
+  border: 0;
+  background: transparent;
+  color: #555;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.post-actions button:hover {
+  color: #111;
+}
+
+/* Smaller screens */
+
+.comments {
+  margin-top: 14px;
+}
+
+.comment {
+  background: #f6f6f6;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-top: 8px;
+}
+
+.comment strong {
+  font-size: 14px;
+}
+
+.comment span {
+  color: #777;
+  font-size: 13px;
+  margin-left: 6px;
+}
+
+.comment p {
+  margin: 5px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.comment-form {
+  display: none;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.comment-form.active {
+  display: flex;
+}
+
+.comment-input {
+  flex: 1;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 9px 10px;
+  font: inherit;
+}
+
+.submit-comment {
+  border: 0;
+  border-radius: 8px;
+  background: #222;
+  color: white;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+
+.sidebar-button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sidebar-button:hover {
+  font-weight: bold;
+}
+
+.profile-view {
+  display: none;
+}
+
+.profile-view.active {
+  display: block;
+}
+
+.profile-card {
+  background: #ffffff;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 28px;
+}
+
+.profile-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #333;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+.profile-card h1 {
+  margin: 16px 0 4px;
+}
+
+.profile-username {
+  color: #777;
+  margin: 0 0 20px;
+}
+
+.profile-bio {
+  line-height: 1.5;
+}
+
+#edit-profile-button {
+  margin-top: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #222;
+  color: white;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+#profile-form {
+  display: none;
+  margin-top: 20px;
+}
+
+#profile-form.active {
+  display: grid;
+  gap: 8px;
+}
+
+#profile-form label {
+  margin-top: 8px;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+#profile-form input,
+#profile-form textarea {
+  width: 100%;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+}
+
+.profile-form-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.profile-form-actions button {
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.profile-form-actions button[type="submit"] {
+  background: #222;
+  color: white;
+}
+
+.user-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: bold;
+  color: inherit;
+  cursor: pointer;
+}
+
+.user-link:hover {
+  text-decoration: underline;
+}
+
+.discover-view {
+  display: none;
+}
+
+.discover-view.active {
+  display: block;
+}
+
+.discover-card {
+  background: #ffffff;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 24px;
+}
+
+.discover-card h1 {
+  margin-top: 0;
+}
+
+#discover-search {
+  width: 100%;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 11px 12px;
+  font: inherit;
+  margin: 10px 0 20px;
+}
+
+.discover-section {
+  margin-top: 22px;
+}
+
+.discover-section h2 {
+  font-size: 17px;
+  margin-bottom: 10px;
+}
+
+.discover-result {
+  border-top: 1px solid #eee;
+  padding: 12px 0;
+}
+
+.discover-result:first-of-type {
+  border-top: 0;
+}
+
+.discover-result p {
+  margin: 5px 0 0;
+  color: #555;
+  line-height: 1.4;
+}
+
+.discover-user {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.discover-user:hover {
+  text-decoration: underline;
+}
+
+.post-image {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin: 12px 0 16px;
+}
+
+@media (max-width: 700px) {
+  .topbar {
+    padding: 0 20px;
+  }
+
+  .app-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    display: none;
+  }
+}

@@ -1,0 +1,35 @@
+[
+  {
+    "id": 1,
+    "author": "Jamie Lee",
+    "username": "@jamie",
+    "content": "Just finished working on my web project. Finally! 🎉",
+    "image": "images/cat-rawr.png",
+    "likes": 3,
+    "likedBy": [],
+    "comments": [
+      {
+        "id": 101,
+        "author": "Sam Rivera",
+        "username": "@samr",
+        "content": "Congrats! That feeling when it finally works. 😄"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "author": "Sam Rivera",
+    "username": "@samr",
+    "content": "Has anyone taken Cloud Computing already? What should I expect from the course?",
+    "likes": 5,
+    "likedBy": [],
+    "comments": [
+      {
+        "id": 102,
+        "author": "Jamie Lee",
+        "username": "@jamie",
+        "content": "I took it already! There are lots of hands-on activities, so keep up with the weekly work."
+      }
+    ]
+  }
+]

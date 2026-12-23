@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connectly</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="brand">Connectly</div>
+  </header>
+
+  <main class="app-layout">
+
+    <aside class="sidebar">
+      <div class="profile-summary">
+        <div class="avatar" id="sidebar-avatar">MS</div>
+        <div>
+          <strong id="sidebar-name">Mika Santos</strong>
+          <p id="sidebar-username">@mikas</p>
+        </div>
+      </div>
+
+      <ul class="sidebar-links">
+        <li><button type="button" class="sidebar-button" id="home-button">Home</button></li>
+        <li><button type="button" class="sidebar-button" id="discover-button">Discover</button></li>
+        <li><button type="button" class="sidebar-button" id="profile-button">My Profile</button></li>
+      </ul>
+    </aside>
+
+    <section class="feed">
+      <div class="create-post">
+        <h2>Create a post</h2>
+
+        <textarea
+            id="post-content"
+            placeholder="What's happening?"
+            rows="3"
+        ></textarea>
+
+        <button id="create-post-button" type="button">Post</button>
+      </div>
+
+      <h2 class="feed-title">Your Feed</h2>
+
+      <div id="post-list">
+        <!-- Posts will appear here -->
+      </div>
+    </section>
+
+    <section class="profile-view" id="profile-view">
+  <div class="profile-card">
+    <div class="profile-avatar" id="profile-avatar">MS</div>
+
+    <h1 id="profile-name">Mika Santos</h1>
+    <p class="profile-username" id="profile-username">@mikas</p>
+
+    <p class="profile-bio" id="profile-bio"></p>
+
+    <p class="profile-location">
+      <strong>Location:</strong>
+      <span id="profile-location"></span>
+    </p>
+
+    <button type="button" id="edit-profile-button">
+      Edit Profile
+    </button>
+
+    <form id="profile-form">
+    <label for="edit-name">Name</label>
+    <input type="text" id="edit-name">
+
+    <label for="edit-bio">Bio</label>
+    <textarea id="edit-bio" rows="3"></textarea>
+
+    <label for="edit-location">Location</label>
+    <input type="text" id="edit-location">
+
+    <div class="profile-form-actions">
+        <button type="submit">Save Changes</button>
+        <button type="button" id="cancel-profile-edit">Cancel</button>
+    </div>
+    </form>
+    </div>
+    </section>
+    
+    <section class="discover-view" id="discover-view">
+  <div class="discover-card">
+    <h1>Discover</h1>
+    <p>Find people and posts across Connectly.</p>
+
+    <input
+      type="search"
+      id="discover-search"
+      placeholder="Search people or posts..."
+    >
+
+    <div id="discover-results"></div>
+  </div>
+</section>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

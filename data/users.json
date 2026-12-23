@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "name": "Mika Santos",
+    "username": "@mikas",
+    "bio": "MMDC IT learner interested in web development, technology, and building useful applications.",
+    "location": "Philippines"
+  },
+  {
+    "id": 2,
+    "name": "Jamie Lee",
+    "username": "@jamie",
+    "bio": "Learning, building, and occasionally debugging.",
+    "location": "Philippines"
+  },
+  {
+    "id": 3,
+    "name": "Sam Rivera",
+    "username": "@samr",
+    "bio": "Tech enthusiast and lifelong learner.",
+    "location": "Philippines"
+  }
+]

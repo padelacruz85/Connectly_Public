@@ -1,0 +1,16 @@
+{
+  "name": "connectly",
+  "version": "1.0.0",
+  "description": "Base social media web application for IPT.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.2.1"
+  }
+}
