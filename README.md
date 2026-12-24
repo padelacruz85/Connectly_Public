@@ -13,6 +13,7 @@ Connectly currently supports:
 - editing and deleting your own posts
 - liking and unliking posts
 - viewing and adding comments
+- checking new posts, edits and comments with OpenAI content moderation
 - viewing user profiles
 - editing the current user's profile
 - searching for people and posts through Discover
@@ -33,13 +34,24 @@ Connectly uses:
 
 ### 1. Install dependencies
 
-From the Connectly project folder, run:
+Use Node.js 22 or newer. From the Connectly project folder, run:
 
 ```bash
 npm install
 ```
 
-### 2. Start the application
+### 2. Configure API keys
+
+Create a file named `.env` beside `server.js`. Add an [OpenAI API key](https://platform.openai.com/api-keys) to enable posting, editing and commenting. Add a [Geoapify API key](https://myprojects.geoapify.com/) if you want city suggestions.
+
+```dotenv
+OPENAI_API_KEY=your_openai_key_here
+GEOAPIFY_API_KEY=your_geoapify_key_here
+```
+
+Replace the placeholders with real keys or omit unused lines. Keep `.env` private and restart the server after changes.
+
+### 3. Start the application
 
 Run:
 
@@ -47,7 +59,7 @@ Run:
 npm start
 ```
 
-### 3. Open Connectly
+### 4. Open Connectly
 
 In your browser, go to:
 
@@ -68,6 +80,8 @@ Connectly/
 │   ├── script.js
 │   └── style.css
 ├── .gitignore
+├── moderation.js
+├── moderation.test.js
 ├── package.json
 ├── package-lock.json
 ├── README.md
@@ -81,3 +95,29 @@ Connectly v1.0.0 is provided as a working application. You are not expected to r
 This copy will become your continuing IPT project. As the course progresses, you will extend and strengthen the same Connectly application as you apply the integration concepts and requirements introduced in IPT.
 
 Keep your project working as you progress. The integrations and improvements you make during guided practice and independent tasks become part of the Connectly system you will continue developing in later weeks.
+
+## OpenAI content moderation
+
+Before saving a new post, an edited post or a new comment, Express runs the middleware in `moderation.js`. It trims the text and sends it to OpenAI's `/v1/moderations` endpoint using `omni-moderation-latest`. Only text that receives a valid, unflagged result reaches the save handler.
+
+| HTTP status | Why the submission was not saved |
+| --- | --- |
+| 400 | Content is missing, blank or not a string. |
+| 422 | OpenAI flagged the text. Revise it before submitting again. |
+| 502 | The request failed or the response was invalid. |
+| 503 | The server has no OpenAI API key. |
+| 504 | The request exceeded five seconds. |
+
+### Automated moderation tests
+
+Run the following command from the project root after installing dependencies.
+
+```bash
+npm test
+```
+
+`moderation.test.js` uses Node's test runner and simulates OpenAI responses. It checks the outgoing request, approved text and each rejection case above. Tests require no API key or running server, make no network requests and leave the JSON data files unchanged.
+
+## Geoapify city suggestions
+
+Restart with `npm start`. In Edit Profile, type at least three characters in Location. The server sends the typed query to [Geoapify Autocomplete](https://apidocs.geoapify.com/docs/geocoding/address-autocomplete/) for up to five city suggestions. Selecting a city fills in the location. Save the profile to keep it. Manual entry works without a key.

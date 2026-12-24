@@ -4,13 +4,15 @@
   "description": "Base social media web application for IPT.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "dotenv": "^18.0.10",
     "express": "^5.2.1"
   }
 }

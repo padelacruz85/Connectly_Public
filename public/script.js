@@ -32,6 +32,14 @@ const cancelProfileEdit = document.querySelector("#cancel-profile-edit");
 
 let editingPostId = null;
 
+async function checkResponse(response) {
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+
+    const message = data.message || "Unable to complete request.";
+    throw new Error(`HTTP ${response.status} - ${message}`);
+  }
+}
 
 // DISPLAY POSTS
 
@@ -165,14 +173,15 @@ async function loadPosts() {
 }
 
 
+async function showSubmissionError(response, fallback) {
+  const body = await response.json().catch(() => null);
+  window.alert(body?.message || fallback);
+}
+
 // CREATE OR UPDATE A POST
 
 createPostButton.addEventListener("click", async () => {
   const content = postContent.value.trim();
-
-  if (!content) {
-    return;
-  }
 
   try {
     if (editingPostId !== null) {
@@ -186,9 +195,7 @@ createPostButton.addEventListener("click", async () => {
         })
       });
 
-      if (!response.ok) {
-        throw new Error("Unable to update post.");
-      }
+      await checkResponse(response);
 
       editingPostId = null;
       createPostButton.textContent = "Post";
@@ -203,14 +210,13 @@ createPostButton.addEventListener("click", async () => {
         })
       });
 
-      if (!response.ok) {
-        throw new Error("Unable to create post.");
-      }
+      await checkResponse(response);
     }
 
     postContent.value = "";
     await loadPosts();
   } catch (error) {
+    alert(error.message);
     console.error(error);
   }
 });
@@ -288,10 +294,6 @@ postList.addEventListener("click", async (event) => {
 
     const content = commentInput.value.trim();
 
-    if (!content) {
-      return;
-    }
-
     try {
       const response = await fetch(
         `/api/posts/${postId}/comments`,
@@ -306,12 +308,11 @@ postList.addEventListener("click", async (event) => {
         }
       );
 
-      if (!response.ok) {
-        throw new Error("Unable to add comment.");
-      }
+      await checkResponse(response);
 
       await loadPosts();
     } catch (error) {
+      alert(error.message);
       console.error(error);
     }
 
@@ -550,7 +551,51 @@ homeButton.addEventListener("click", () => {
   feed.style.display = "";
 });
 
+const locationOptions = document.querySelector("#location-options");
+const locationStatus = document.querySelector("#location-status");
+let locationTimer;
+let locationRequest;
+
+function resetLocationSuggestions() {
+  clearTimeout(locationTimer);
+  locationRequest?.abort();
+  locationOptions.replaceChildren();
+  locationStatus.textContent = "Type 3 characters for city suggestions.";
+}
+
+editLocation.addEventListener("input", () => {
+  const query = editLocation.value.trim();
+  const selected = Array.from(locationOptions.options).some(option => option.value === query);
+  resetLocationSuggestions();
+  if (selected || query.length > 100) {
+    locationStatus.textContent = "";
+    return;
+  }
+  if (query.length < 3) return;
+
+  locationTimer = setTimeout(async () => {
+    locationRequest = new AbortController();
+    const { signal } = locationRequest;
+    locationStatus.textContent = "Searching cities…";
+    try {
+      const response = await fetch(`/api/locations?q=${encodeURIComponent(query)}`, { signal });
+      if (!response.ok) throw new Error("Location lookup failed");
+      const cities = await response.json();
+      if (signal.aborted) return;
+      locationOptions.replaceChildren(...cities.map(city => new Option(city, city)));
+      locationStatus.textContent = cities.length
+        ? "Choose a city or enter your own location."
+        : "No cities found. You can enter your own location.";
+    } catch {
+      if (!signal.aborted) {
+        locationStatus.textContent = "Suggestions unavailable. Enter your location manually.";
+      }
+    }
+  }, 350);
+});
+
 editProfileButton.addEventListener("click", () => {
+  resetLocationSuggestions();
   editName.value = profileName.textContent;
   editBio.value = profileBio.textContent;
   editLocation.value = profileLocation.textContent;
@@ -560,6 +605,7 @@ editProfileButton.addEventListener("click", () => {
 });
 
 cancelProfileEdit.addEventListener("click", () => {
+  resetLocationSuggestions();
   profileForm.classList.remove("active");
   editProfileButton.style.display = "";
 });
@@ -595,6 +641,7 @@ profileForm.addEventListener("submit", async (event) => {
     profileForm.classList.remove("active");
     editProfileButton.style.display = "";
 
+    resetLocationSuggestions();
     await loadUserProfile("@mikas");
   } catch (error) {
     console.error(error);

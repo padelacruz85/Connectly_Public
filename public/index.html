@@ -76,7 +76,13 @@
     <textarea id="edit-bio" rows="3"></textarea>
 
     <label for="edit-location">Location</label>
-    <input type="text" id="edit-location">
+    <input type="text" id="edit-location" list="location-options"
+           autocomplete="off" aria-describedby="location-status">
+    <datalist id="location-options"></datalist>
+    <small>
+      <span id="location-status" role="status">Type 3 characters for city suggestions.</span>
+      <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Powered by Geoapify</a>
+    </small>
 
     <div class="profile-form-actions">
         <button type="submit">Save Changes</button>
