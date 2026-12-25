@@ -8,6 +8,7 @@ const getLocations = require("./geoapify");
 
 const app = express();
 const PORT = 3000;
+app.locals.dataDir = path.join(__dirname, "data");
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
@@ -15,8 +16,8 @@ app.use(express.static(path.join(__dirname, "public")));
 app.get("/api/locations", getLocations);
 
 app.get("/api/posts", (req, res) => {
-  const postsPath = path.join(__dirname, "data", "posts.json");
-  const usersPath = path.join(__dirname, "data", "users.json");
+  const postsPath = path.join(app.locals.dataDir, "posts.json");
+  const usersPath = path.join(app.locals.dataDir, "users.json");
 
   fs.readFile(postsPath, "utf8", (postsError, postsData) => {
     if (postsError) {
@@ -67,7 +68,7 @@ app.get("/api/posts", (req, res) => {
 });
 
 app.get("/api/users", (req, res) => {
-  const usersPath = path.join(__dirname, "data", "users.json");
+  const usersPath = path.join(app.locals.dataDir, "users.json");
 
   fs.readFile(usersPath, "utf8", (err, data) => {
     if (err) {
@@ -82,7 +83,7 @@ app.get("/api/users", (req, res) => {
 });
 
 app.put("/api/users/:username", (req, res) => {
-  const usersPath = path.join(__dirname, "data", "users.json");
+  const usersPath = path.join(app.locals.dataDir, "users.json");
   const username = req.params.username;
 
   const name = req.body.name?.trim();
@@ -136,8 +137,8 @@ app.put("/api/users/:username", (req, res) => {
 });
 
 app.post("/api/posts", moderationMiddleware, (req, res) => {
-  const postsPath = path.join(__dirname, "data", "posts.json");
-  const usersPath = path.join(__dirname, "data", "users.json");
+  const postsPath = path.join(app.locals.dataDir, "posts.json");
+  const usersPath = path.join(app.locals.dataDir, "users.json");
   const content = res.locals.content;
 
   fs.readFile(usersPath, "utf8", (userError, userData) => {
@@ -200,7 +201,7 @@ app.post("/api/posts", moderationMiddleware, (req, res) => {
 
 
 app.delete("/api/posts/:id", (req, res) => {
-  const postsPath = path.join(__dirname, "data", "posts.json");
+  const postsPath = path.join(app.locals.dataDir, "posts.json");
   const postId = Number(req.params.id);
 
   fs.readFile(postsPath, "utf8", (readError, data) => {
@@ -248,7 +249,7 @@ app.delete("/api/posts/:id", (req, res) => {
 });
 
 app.put("/api/posts/:id", moderationMiddleware, (req, res) => {
-  const postsPath = path.join(__dirname, "data", "posts.json");
+  const postsPath = path.join(app.locals.dataDir, "posts.json");
   const postId = Number(req.params.id);
   const content = res.locals.content;
 
@@ -294,7 +295,7 @@ app.put("/api/posts/:id", moderationMiddleware, (req, res) => {
 });
 
 app.post("/api/posts/:id/like", (req, res) => {
-  const postsPath = path.join(__dirname, "data", "posts.json");
+  const postsPath = path.join(app.locals.dataDir, "posts.json");
   const postId = Number(req.params.id);
   const currentUser = "@mikas";
 
@@ -349,8 +350,8 @@ app.post("/api/posts/:id/like", (req, res) => {
 });
 
 app.post("/api/posts/:id/comments", moderationMiddleware, (req, res) => {
-  const postsPath = path.join(__dirname, "data", "posts.json");
-  const usersPath = path.join(__dirname, "data", "users.json");
+  const postsPath = path.join(app.locals.dataDir, "posts.json");
+  const usersPath = path.join(app.locals.dataDir, "users.json");
 
   const postId = Number(req.params.id);
   const content = res.locals.content;
@@ -421,6 +422,10 @@ app.post("/api/posts/:id/comments", moderationMiddleware, (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Connectly is running at http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Connectly is running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

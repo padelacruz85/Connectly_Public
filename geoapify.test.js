@@ -62,6 +62,7 @@ test("reports a missing API key without sending a request", async t => {
 for (const [scenario, status, fetchResponse] of [
   ["HTTP error", 502, () => new Response(null, { status: 429 })],
   ["network failure", 502, () => { throw new TypeError("offline"); }],
+  ["invalid JSON", 502, () => new Response("invalid JSON")],
   ["missing results", 502, () => Response.json({})],
   ["invalid city", 502, () => Response.json({ results: [null] })],
   ["timeout", 504, () => { throw new DOMException("timeout", "TimeoutError"); }]

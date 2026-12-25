@@ -85,6 +85,7 @@ Connectly/
 ├── moderation.js
 ├── moderation.test.js
 ├── package.json
+├── posts.integration.test.js
 ├── package-lock.json
 ├── README.md
 └── server.js
@@ -127,3 +128,5 @@ npm test
 `moderation.test.js` uses Node's test runner and simulates OpenAI responses. It checks the outgoing request, approved text and each rejection case above. Tests require no API key or running server, make no network requests and leave the JSON data files unchanged.
 
 Run `node --test geoapify.test.js` for the location tests alone. They simulate Geoapify responses and check query validation, request parameters, duplicate and empty results, missing credentials, service errors and timeouts.
+
+Run `node --test posts.integration.test.js` to check persistence. The tests start Express on a temporary localhost port and simulate moderation responses. They compare a temporary `posts.json` byte for byte before and after rejected posts, edits and comments. Approved requests confirm that each route can save changes to the same test file. The tests use no live API credentials or project data.

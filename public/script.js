@@ -43,118 +43,85 @@ async function checkResponse(response) {
 
 // DISPLAY POSTS
 
-function displayPosts(posts) {
-  postList.innerHTML = "";
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
 
-  posts.forEach((post) => {
-    const postElement = document.createElement("article");
-    postElement.classList.add("post");
+function button(className, label) {
+  const node = element("button", className, label);
+  node.type = "button";
+  return node;
+}
 
-    postElement.innerHTML = `
-      <div class="post-header">
-        <div class="post-avatar">
-          ${post.author.charAt(0)}
-        </div>
+function userButton(className, name, username) {
+  const node = button(className, name);
+  node.dataset.username = username;
+  return node;
+}
 
-        <div>
-          <button
-            type="button"
-            class="user-link"
-            data-username="${post.username}"
-        >
-            ${post.author}
-        </button>
-        <span>${post.username}</span>
-        </div>
-      </div>
+function renderPost(post) {
+  const article = element("article", "post");
+  const header = element("div", "post-header");
+  const author = element("div");
+  author.append(
+    userButton("user-link", post.author, post.username),
+    element("span", null, post.username)
+  );
+  header.append(element("div", "post-avatar", post.author.charAt(0)), author);
+  article.append(header, element("p", "post-content", post.content));
 
-      <p class="post-content">${post.content}</p>
-
-      ${
-         post.image
-            ? `
-            <img
-                class="post-image"
-                src="${post.image}"
-                alt="Image shared with this post"
-            >
-        `
-        : ""
+  if (typeof post.image === "string" && post.image.trim()) {
+    const url = URL.parse(post.image, document.baseURI);
+    if (url && ["http:", "https:"].includes(url.protocol)) {
+      const image = element("img", "post-image");
+      image.src = url.href;
+      image.alt = "Image shared with this post";
+      article.append(image);
     }
+  }
 
-      <div class="post-actions">
-        <button
-            type="button"
-            class="like-post"
-            data-id="${post.id}"
-        >
-            ${post.likedBy?.includes("@mikas") ? "♥" : "♡"} ${post.likes}
-        </button>
+  function postButton(className, label) {
+    const node = button(className, label);
+    node.dataset.id = post.id;
+    return node;
+  }
 
-        <button
-            type="button"
-            class="comment-post"
-            data-id="${post.id}"
-        >
-            Comment
-        </button>
+  const actions = element("div", "post-actions");
+  const heart = post.likedBy?.includes("@mikas") ? "♥" : "♡";
+  actions.append(
+    postButton("like-post", `${heart} ${post.likes}`),
+    postButton("comment-post", "Comment")
+  );
+  if (post.username === "@mikas") {
+    actions.append(postButton("edit-post", "Edit"), postButton("delete-post", "Delete"));
+  }
 
-        ${
-          post.username === "@mikas"
-            ? `
-              <button
-                type="button"
-                class="edit-post"
-                data-id="${post.id}"
-              >
-                Edit
-              </button>
+  const comments = element("div", "comments");
+  for (const comment of post.comments || []) {
+    const row = element("div", "comment");
+    row.append(
+      element("strong", null, comment.author),
+      element("span", null, comment.username),
+      element("p", null, comment.content)
+    );
+    comments.append(row);
+  }
 
-              <button
-                type="button"
-                class="delete-post"
-                data-id="${post.id}"
-              >
-                Delete
-              </button>
-            `
-            : ""
-        }
-      </div>
+  const form = element("div", "comment-form");
+  form.id = `comment-form-${post.id}`;
+  const input = element("input", "comment-input");
+  input.type = "text";
+  input.placeholder = "Write a comment...";
+  form.append(input, postButton("submit-comment", "Add Comment"));
+  article.append(actions, comments, form);
+  return article;
+}
 
-        <div class="comments">
-        ${(post.comments || [])
-            .map(
-            (comment) => `
-                <div class="comment">
-                <strong>${comment.author}</strong>
-                <span>${comment.username}</span>
-                <p>${comment.content}</p>
-                </div>
-            `
-            )
-            .join("")}
-        </div>
-
-        <div class="comment-form" id="comment-form-${post.id}">
-            <input
-                type="text"
-                class="comment-input"
-                placeholder="Write a comment..."
-            >
-
-        <button
-            type="button"
-            class="submit-comment"
-            data-id="${post.id}"
-        >
-            Add Comment
-        </button>
-    </div>
-    `;
-
-    postList.appendChild(postElement);
-  });
+function displayPosts(posts) {
+  postList.replaceChildren(...posts.map(renderPost));
 }
 
 
@@ -167,7 +134,7 @@ async function loadPosts() {
 
     displayPosts(posts);
   } catch (error) {
-    postList.innerHTML = "<p>Unable to load posts.</p>";
+    postList.replaceChildren(element("p", null, "Unable to load posts."));
     console.error(error);
   }
 }
@@ -266,9 +233,7 @@ postList.addEventListener("click", async (event) => {
 
   if (event.target.classList.contains("comment-post")) {
     const postId = event.target.dataset.id;
-    const commentForm = document.querySelector(
-      `#comment-form-${postId}`
-    );
+    const commentForm = document.getElementById(`comment-form-${postId}`);
 
     commentForm.classList.toggle("active");
 
@@ -285,9 +250,7 @@ postList.addEventListener("click", async (event) => {
   if (event.target.classList.contains("submit-comment")) {
     const postId = event.target.dataset.id;
 
-    const commentForm = document.querySelector(
-      `#comment-form-${postId}`
-    );
+    const commentForm = document.getElementById(`comment-form-${postId}`);
 
     const commentInput =
       commentForm.querySelector(".comment-input");
@@ -456,55 +419,29 @@ async function loadDiscoverResults(searchTerm = "") {
       );
     });
 
-    discoverResults.innerHTML = `
-      <div class="discover-section">
-        <h2>People</h2>
+    const people = element("div", "discover-section");
+    people.append(element("h2", null, "People"));
+    if (!matchingUsers.length) people.append(element("p", null, "No people found."));
+    for (const user of matchingUsers) {
+      const row = element("div", "discover-result");
+      row.append(
+        userButton("discover-user", user.name, user.username),
+        element("p", null, `${user.username} · ${user.bio}`)
+      );
+      people.append(row);
+    }
 
-        ${
-          matchingUsers.length > 0
-            ? matchingUsers
-                .map(
-                  (user) => `
-                    <div class="discover-result">
-                      <button
-                        type="button"
-                        class="discover-user"
-                        data-username="${user.username}"
-                      >
-                        ${user.name}
-                      </button>
-
-                      <p>${user.username} · ${user.bio}</p>
-                    </div>
-                  `
-                )
-                .join("")
-            : "<p>No people found.</p>"
-        }
-      </div>
-
-      <div class="discover-section">
-        <h2>Posts</h2>
-
-        ${
-          matchingPosts.length > 0
-            ? matchingPosts
-                .map(
-                  (post) => `
-                    <div class="discover-result">
-                      <strong>${post.author}</strong>
-                      <p>${post.content}</p>
-                    </div>
-                  `
-                )
-                .join("")
-            : "<p>No posts found.</p>"
-        }
-      </div>
-    `;
+    const results = element("div", "discover-section");
+    results.append(element("h2", null, "Posts"));
+    if (!matchingPosts.length) results.append(element("p", null, "No posts found."));
+    for (const post of matchingPosts) {
+      const row = element("div", "discover-result");
+      row.append(element("strong", null, post.author), element("p", null, post.content));
+      results.append(row);
+    }
+    discoverResults.replaceChildren(people, results);
   } catch (error) {
-    discoverResults.innerHTML =
-      "<p>Unable to load Discover.</p>";
+    discoverResults.replaceChildren(element("p", null, "Unable to load Discover."));
 
     console.error(error);
   }
