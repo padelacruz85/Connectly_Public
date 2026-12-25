@@ -80,6 +80,8 @@ Connectly/
 │   ├── script.js
 │   └── style.css
 ├── .gitignore
+├── geoapify.js
+├── geoapify.test.js
 ├── moderation.js
 ├── moderation.test.js
 ├── package.json
@@ -108,7 +110,13 @@ Before saving a new post, an edited post or a new comment, Express runs the midd
 | 503 | The server has no OpenAI API key. |
 | 504 | The request exceeded five seconds. |
 
-### Automated moderation tests
+## Geoapify city suggestions
+
+Restart with `npm start`. In Edit Profile, type at least three characters in Location. Select a city and save the profile to keep it. Manual entry works without a key.
+
+`server.js` routes `GET /api/locations?q=Manila` to `geoapify.js`. The handler accepts 3 to 100 characters after trimming, requests up to five cities from [Geoapify Autocomplete](https://apidocs.geoapify.com/docs/geocoding/address-autocomplete/) and returns unique, nonempty location names.
+
+## Automated tests
 
 Run the following command from the project root after installing dependencies.
 
@@ -118,6 +126,4 @@ npm test
 
 `moderation.test.js` uses Node's test runner and simulates OpenAI responses. It checks the outgoing request, approved text and each rejection case above. Tests require no API key or running server, make no network requests and leave the JSON data files unchanged.
 
-## Geoapify city suggestions
-
-Restart with `npm start`. In Edit Profile, type at least three characters in Location. The server sends the typed query to [Geoapify Autocomplete](https://apidocs.geoapify.com/docs/geocoding/address-autocomplete/) for up to five city suggestions. Selecting a city fills in the location. Save the profile to keep it. Manual entry works without a key.
+Run `node --test geoapify.test.js` for the location tests alone. They simulate Geoapify responses and check query validation, request parameters, duplicate and empty results, missing credentials, service errors and timeouts.
