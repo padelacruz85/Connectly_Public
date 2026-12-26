@@ -26,6 +26,68 @@ after(async () => {
   await new Promise(resolve => server.close(resolve));
 });
 
+test("image validation, moderation, publication and cleanup", async t => {
+  const sharp = require("sharp");
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "connectly-images-"));
+  app.locals.dataDir = dir;
+  t.after(async () => {
+    app.locals.dataDir = originalDir;
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+  await fs.writeFile(path.join(dir, "users.json"), JSON.stringify([{ name: "Mika", username: "@mikas" }]));
+  await fs.writeFile(path.join(dir, "posts.json"), "[]");
+  const png = await sharp({ create: { width: 12, height: 12, channels: 3, background: "blue" } }).png().toBuffer();
+  let flagged = true;
+  let input;
+  const mock = t.mock.method(globalThis, "fetch", async (_, options) => {
+    input = JSON.parse(options.body).input;
+    return Response.json({ results: [{ flagged }] });
+  });
+  const url = baseUrl + "/api/posts";
+  function upload(bytes, id) {
+    const body = new FormData();
+    body.append("content", "Trip");
+    body.append("location", "Cebu");
+    body.append("image", new Blob([bytes], { type: "image/png" }), "photo.png");
+    return localFetch(id ? url + "/" + id : url, { method: id ? "PUT" : "POST", body });
+  }
+  assert.equal((await upload("broken")).status, 400);
+  assert.equal((await upload(Buffer.alloc(5242881))).status, 413);
+  assert.equal(mock.mock.callCount(), 0);
+  assert.equal((await upload(png)).status, 422);
+  flagged = undefined;
+  assert.equal((await upload(png)).status, 502);
+  assert.deepEqual(await (await localFetch(url)).json(), []);
+  assert.equal((await fs.readdir(dir)).includes("uploads"), false);
+  flagged = false;
+  const response = await upload(png);
+  assert.equal(response.status, 201);
+  const post = await response.json();
+  assert.equal(post.location, "Cebu");
+  assert.deepEqual(input[0], { type: "text", text: "Trip" });
+  assert.equal(input[1].type, "image_url");
+  const bytes = await (await localFetch(baseUrl + post.image)).arrayBuffer();
+  assert.equal(input[1].image_url.url, "data:image/jpeg;base64," + Buffer.from(bytes).toString("base64"));
+  const postUrl = url + "/" + post.id;
+  function edit(removeImage) {
+    return localFetch(postUrl, { method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: "Updated", removeImage }) });
+  }
+  assert.equal((await (await edit()).json()).image, post.image);
+  flagged = true;
+  assert.equal((await upload(png, post.id)).status, 422);
+  assert.equal((await (await localFetch(url)).json())[0].image, post.image);
+  flagged = false;
+  const replacement = await (await upload(png, post.id)).json();
+  assert.notEqual(replacement.image, post.image);
+  assert.equal((await localFetch(baseUrl + post.image)).status, 404);
+  assert.equal((await (await edit("true")).json()).image, undefined);
+  assert.deepEqual(await fs.readdir(path.join(dir, "uploads")), []);
+  assert.equal((await upload(png, post.id)).status, 200);
+  assert.equal((await localFetch(postUrl, { method: "DELETE" })).status, 200);
+  assert.deepEqual(await fs.readdir(path.join(dir, "uploads")), []);
+});
+
 test("post locations persist independently and support edits and removal", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "connectly-places-"));
   app.locals.dataDir = dir;

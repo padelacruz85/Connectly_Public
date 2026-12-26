@@ -15,6 +15,7 @@ async function setup() {
         querySelector: node,
         addEventListener(type, handler) { this[type] = handler; },
         options: [],
+        removeAttribute(name) { delete this[name]; },
         replaceChildren(...items) { this.options = items; },
         focus() { this.focused = true; }
       });
@@ -24,7 +25,7 @@ async function setup() {
   const context = {
     document: { querySelector: node, getElementById: node, createElement: node },
     window: { alert: message => alerts.push(message), scrollTo() {} },
-    AbortController, clearTimeout,
+    AbortController, clearTimeout, URL, FormData,
     Option: class { constructor(value) { this.value = value; } },
     console: { error() {} },
     fetch: async url => Response.json(url === "/api/users"
@@ -39,6 +40,30 @@ async function setup() {
   });
   return { context, node, alerts, click };
 }
+
+test("image preview and draft survive rejection and clear after retry", async () => {
+  const { context, node, alerts } = await setup();
+  const picker = node("#post-image");
+  const preview = node("#image-preview");
+  picker.files = [new File(["image"], "photo.png", { type: "image/png" })];
+  picker.change();
+  assert.match(preview.src, /^blob:/);
+  let body;
+  context.fetch = async (_, request) => {
+    body = request.body;
+    return Response.json({ message: "Rejected" }, { status: 422 });
+  };
+  await node("#create-post-button").click();
+  assert.equal(body.get("image").name, "photo.png");
+  assert.equal(body.get("content"), "draft");
+  assert.equal(alerts.pop(), "Rejected");
+  assert.equal(preview.hidden, false);
+  assert.equal(node("#post-content").value, "draft");
+  context.fetch = async () => Response.json([]);
+  await node("#create-post-button").click();
+  assert.equal(preview.hidden, true);
+  assert.equal(node("#post-content").value, "");
+});
 
 test("post search handles no matches, outages, selection and failed saves", async () => {
   const { context, node, alerts, click } = await setup();

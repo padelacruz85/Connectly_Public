@@ -1,4 +1,4 @@
-async function moderateContent(content) {
+async function moderateContent(content, image) {
   const response = await fetch(
     "https://api.openai.com/v1/moderations",
     {
@@ -10,9 +10,12 @@ async function moderateContent(content) {
       },
       body: JSON.stringify({
         model: "omni-moderation-latest",
-        input: content
+        input: image ? [
+          { type: "text", text: content },
+          { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image.toString("base64") } }
+        ] : content
       }),
-      signal: AbortSignal.timeout(5000)
+      signal: AbortSignal.timeout(image ? 20000 : 5000)
     }
   );
 
@@ -60,11 +63,13 @@ async function moderationMiddleware(req, res, next) {
   }
 
   try {
-    const moderation = await moderateContent(input);
+    const moderation = await moderateContent(input, res.locals.image);
 
     if (!moderation.allowed) {
       return res.status(422).json({
-        message: "Content flagged. Please revise your submission."
+        message: res.locals.image
+          ? "Content flagged. Revise your text or replace the image."
+          : "Content flagged. Please revise your submission."
       });
     }
   } catch (error) {

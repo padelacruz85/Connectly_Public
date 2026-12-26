@@ -112,6 +112,19 @@ body {
   font: inherit;
 }
 
+.attachment {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.attachment input { max-width: 100%; min-width: 0; }
+.attachment small, #upload-status { color: #475569; }
+#upload-status:empty { display: none; }
+#image-preview { max-width: 100%; max-height: 260px; border-radius: 10px; }
+#remove-image { justify-self: start; background: #fff1f2; color: #9f1239; margin: 0; }
+#remove-image:hover { background: #ffe4e6; }
+
 .post-place {
   display: grid;
   gap: 6px;

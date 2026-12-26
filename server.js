@@ -5,6 +5,7 @@ const fs = require("fs");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 const moderationMiddleware = require("./moderation");
 const getLocations = require("./geoapify");
+const { receiveImage, savePosts } = require("./imageUpload");
 
 const app = express();
 const PORT = 3000;
@@ -12,6 +13,12 @@ app.locals.dataDir = path.join(__dirname, "data");
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
+app.get("/uploads/:name", (req, res) => {
+  if (!/^[a-f0-9-]{36}\.jpg$/.test(req.params.name)) return res.sendStatus(404);
+  res.sendFile(req.params.name, { root: path.join(app.locals.dataDir, "uploads") }, error => {
+    if (error && !res.headersSent) res.sendStatus(error.status || 500);
+  });
+});
 
 app.get("/api/locations", getLocations);
 
@@ -149,7 +156,7 @@ function validatePostLocation(req, res, next) {
   next();
 }
 
-app.post("/api/posts", validatePostLocation, moderationMiddleware, (req, res) => {
+app.post("/api/posts", receiveImage, validatePostLocation, moderationMiddleware, (req, res) => {
   const postsPath = path.join(app.locals.dataDir, "posts.json");
   const usersPath = path.join(app.locals.dataDir, "users.json");
   const content = res.locals.content;
@@ -195,20 +202,7 @@ app.post("/api/posts", validatePostLocation, moderationMiddleware, (req, res) =>
 
       posts.unshift(newPost);
 
-      fs.writeFile(
-        postsPath,
-        JSON.stringify(posts, null, 2),
-        "utf8",
-        (writeError) => {
-          if (writeError) {
-            return res.status(500).json({
-              message: "Unable to save post."
-            });
-          }
-
-          res.status(201).json(newPost);
-        }
-      );
+      savePosts(req, res, posts, newPost);
     });
   });
 });
@@ -243,26 +237,11 @@ app.delete("/api/posts/:id", (req, res) => {
 
     const updatedPosts = posts.filter((item) => item.id !== postId);
 
-    fs.writeFile(
-      postsPath,
-      JSON.stringify(updatedPosts, null, 2),
-      "utf8",
-      (writeError) => {
-        if (writeError) {
-          return res.status(500).json({
-            message: "Unable to delete post."
-          });
-        }
-
-        res.json({
-          message: "Post deleted."
-        });
-      }
-    );
+    savePosts(req, res, updatedPosts, null, post.image);
   });
 });
 
-app.put("/api/posts/:id", validatePostLocation, moderationMiddleware, (req, res) => {
+app.put("/api/posts/:id", receiveImage, validatePostLocation, moderationMiddleware, (req, res) => {
   const postsPath = path.join(app.locals.dataDir, "posts.json");
   const postId = Number(req.params.id);
   const content = res.locals.content;
@@ -292,20 +271,7 @@ app.put("/api/posts/:id", validatePostLocation, moderationMiddleware, (req, res)
     post.content = content;
     if (req.body.location !== undefined) post.location = req.body.location;
 
-    fs.writeFile(
-      postsPath,
-      JSON.stringify(posts, null, 2),
-      "utf8",
-      (writeError) => {
-        if (writeError) {
-          return res.status(500).json({
-            message: "Unable to update post."
-          });
-        }
-
-        res.json(post);
-      }
-    );
+    savePosts(req, res, posts, post, post.image);
   });
 });
 

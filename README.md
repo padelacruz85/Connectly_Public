@@ -99,6 +99,12 @@ This copy will become your continuing IPT project. As the course progresses, you
 
 Keep your project working as you progress. The integrations and improvements you make during guided practice and independent tasks become part of the Connectly system you will continue developing in later weeks.
 
+## Post images
+
+Enter post text, choose one optional JPEG, PNG or WebP image (up to 5 MB and 40 megapixels), then check the preview before posting. Animated images are unsupported. When editing, keep the current image, choose a replacement or select Remove image. Failed submissions keep the draft open for retry.
+
+The create and edit endpoints accept multipart form data with an `image` file. Multer holds the upload in memory. Sharp validates it, corrects orientation, flattens transparency onto white and converts it to JPEG with a maximum side of 2048 pixels. OpenAI checks the resulting image and caption together. Only approved uploads are stored in `data/uploads/` and served under `/uploads/`. Keep this directory with `data/posts.json` when backing up or deploying. Text-only edits retain the existing image unless `removeImage` is set to the string `"true"`.
+
 ## OpenAI content moderation
 
 Before saving a new post, an edited post or a new comment, Express runs the middleware in `moderation.js`. It trims the text and sends it to OpenAI's `/v1/moderations` endpoint using `omni-moderation-latest`. Only text that receives a valid, unflagged result reaches the save handler.
@@ -106,10 +112,11 @@ Before saving a new post, an edited post or a new comment, Express runs the midd
 | HTTP status | Why the submission was not saved |
 | --- | --- |
 | 400 | Content is missing, blank or not a string. |
-| 422 | OpenAI flagged the text. Revise it before submitting again. |
+| 413 | The image exceeds 5 MB. |
+| 422 | OpenAI flagged the submission. Revise the text or replace the image. |
 | 502 | The request failed or the response was invalid. |
 | 503 | The server has no OpenAI API key. |
-| 504 | The request exceeded five seconds. |
+| 504 | Moderation exceeded 20 seconds with an upload or five seconds for text alone. |
 
 ## Geoapify city suggestions
 

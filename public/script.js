@@ -154,46 +154,77 @@ async function loadPosts() {
 
 // CREATE OR UPDATE A POST
 
+const imagePicker = document.querySelector("#post-image");
+const preview = document.querySelector("#image-preview");
+const removeImage = document.querySelector("#remove-image");
+const uploadStatus = document.querySelector("#upload-status");
+let attachment = null;
+let previewUrl = "";
+let removingImage = false;
+
+function showImage(file, existing = "") {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  attachment = file;
+  previewUrl = file ? URL.createObjectURL(file) : "";
+  const src = previewUrl || existing;
+  preview.hidden = removeImage.hidden = !src;
+  if (src) preview.src = src;
+  else preview.removeAttribute("src");
+  removingImage = false;
+  uploadStatus.textContent = "";
+}
+
+imagePicker.addEventListener("change", () => {
+  const file = imagePicker.files[0];
+  if (!file) return;
+  imagePicker.value = "";
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      !file.size || file.size > 5 * 1024 * 1024) {
+    uploadStatus.textContent = "Choose a JPEG, PNG or WebP up to 5 MB. Your attachment hasn't changed.";
+    return;
+  }
+  showImage(file);
+});
+
+removeImage.addEventListener("click", () => {
+  showImage(null);
+  removingImage = true;
+});
+
 createPostButton.addEventListener("click", async () => {
+  if (createPostButton.disabled) return;
   const content = postContent.value.trim();
   const location = postLocation.value.trim();
-
+  const editing = editingPostId !== null;
+  const controls = [postContent, postLocation, imagePicker, removeImage, createPostButton];
+  controls.forEach(control => { control.disabled = true; });
+  uploadStatus.textContent = attachment ? "Checking text and image…" : "Checking text…";
   try {
-    if (editingPostId !== null) {
-      const response = await fetch(`/api/posts/${editingPostId}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          content, location
-        })
-      });
-
-      await checkResponse(response);
-
-      editingPostId = null;
-      createPostButton.textContent = "Post";
+    const request = { method: editing ? "PUT" : "POST" };
+    if (attachment) {
+      request.body = new FormData();
+      request.body.append("content", content);
+      request.body.append("location", location);
+      request.body.append("image", attachment);
     } else {
-      const response = await fetch("/api/posts", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          content, location
-        })
-      });
-
-      await checkResponse(response);
+      request.headers = { "Content-Type": "application/json" };
+      request.body = JSON.stringify({ content, location,
+        removeImage: editing && removingImage ? "true" : undefined });
     }
-
+    const response = await fetch(editing ? "/api/posts/" + editingPostId : "/api/posts", request);
+    await checkResponse(response);
+    editingPostId = null;
+    createPostButton.textContent = "Post";
     postContent.value = "";
     postLocation.value = "";
+    showImage(null);
     resetPostLocation();
     await loadPosts();
   } catch (error) {
     reportFailure(error, "Unable to save your post. Please try again.");
+  } finally {
+    controls.forEach(control => { control.disabled = false; });
+    uploadStatus.textContent = "";
   }
 });
 
@@ -305,6 +336,8 @@ postList.addEventListener("click", async (event) => {
         throw new InteractionError("This post is no longer available.");
       }
 
+      if (createPostButton.disabled) return;
+      showImage(null, post.image);
       postContent.value = post.content;
       postLocation.value = post.location ?? "";
       resetPostLocation();

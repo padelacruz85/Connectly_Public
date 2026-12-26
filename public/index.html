@@ -40,6 +40,15 @@
             rows="3"
         ></textarea>
 
+        <div class="attachment">
+          <label for="post-image">Attach an image (optional)</label>
+          <input id="post-image" type="file" accept="image/jpeg,image/png,image/webp"
+                 aria-describedby="image-help">
+          <small id="image-help">JPEG, PNG or WebP up to 5 MB. OpenAI checks your image and text before publication.</small>
+          <img id="image-preview" alt="Attached image preview" hidden>
+          <button type="button" id="remove-image" hidden>Remove image</button>
+          <span role="status" id="upload-status"></span>
+        </div>
         <div class="post-place">
           <label for="post-location">Location (optional)</label>
           <input id="post-location" type="search" list="post-location-options"
