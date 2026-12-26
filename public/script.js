@@ -1,5 +1,6 @@
 const postList = document.querySelector("#post-list");
 const postContent = document.querySelector("#post-content");
+const postLocation = document.querySelector("#post-location");
 const createPostButton = document.querySelector("#create-post-button");
 
 const sidebarAvatar = document.querySelector("#sidebar-avatar");
@@ -32,12 +33,21 @@ const cancelProfileEdit = document.querySelector("#cancel-profile-edit");
 
 let editingPostId = null;
 
+class InteractionError extends Error {}
+
+function reportFailure(error, fallback) {
+  console.error(error);
+  window.alert(error instanceof InteractionError ? error.message : fallback);
+}
+
 async function checkResponse(response) {
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
 
-    const message = data.message || "Unable to complete request.";
-    throw new Error(`HTTP ${response.status} - ${message}`);
+    if (typeof data?.message === "string" && data.message.trim()) {
+      throw new InteractionError(data.message);
+    }
+    throw new Error(`HTTP ${response.status}`);
   }
 }
 
@@ -70,6 +80,7 @@ function renderPost(post) {
     userButton("user-link", post.author, post.username),
     element("span", null, post.username)
   );
+  if (post.location) author.append(element("p", "post-location", "📍 " + post.location));
   header.append(element("div", "post-avatar", post.author.charAt(0)), author);
   article.append(header, element("p", "post-content", post.content));
 
@@ -130,6 +141,7 @@ function displayPosts(posts) {
 async function loadPosts() {
   try {
     const response = await fetch("/api/posts");
+    await checkResponse(response);
     const posts = await response.json();
 
     displayPosts(posts);
@@ -140,15 +152,11 @@ async function loadPosts() {
 }
 
 
-async function showSubmissionError(response, fallback) {
-  const body = await response.json().catch(() => null);
-  window.alert(body?.message || fallback);
-}
-
 // CREATE OR UPDATE A POST
 
 createPostButton.addEventListener("click", async () => {
   const content = postContent.value.trim();
+  const location = postLocation.value.trim();
 
   try {
     if (editingPostId !== null) {
@@ -158,7 +166,7 @@ createPostButton.addEventListener("click", async () => {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          content: content
+          content, location
         })
       });
 
@@ -173,7 +181,7 @@ createPostButton.addEventListener("click", async () => {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          content: content
+          content, location
         })
       });
 
@@ -181,10 +189,11 @@ createPostButton.addEventListener("click", async () => {
     }
 
     postContent.value = "";
+    postLocation.value = "";
+    resetPostLocation();
     await loadPosts();
   } catch (error) {
-    alert(error.message);
-    console.error(error);
+    reportFailure(error, "Unable to save your post. Please try again.");
   }
 });
 
@@ -198,7 +207,7 @@ postList.addEventListener("click", async (event) => {
   if (event.target.classList.contains("user-link")) {
     const username = event.target.dataset.username;
 
-    await loadUserProfile(username);
+    if (!await loadUserProfile(username)) return;
 
     feed.style.display = "none";
     profileView.classList.add("active");
@@ -216,13 +225,11 @@ postList.addEventListener("click", async (event) => {
         method: "POST"
       });
 
-      if (!response.ok) {
-        throw new Error("Unable to like post.");
-      }
+      await checkResponse(response);
 
       await loadPosts();
     } catch (error) {
-      console.error(error);
+      reportFailure(error, "Unable to update your like. Please try again.");
     }
 
     return;
@@ -275,8 +282,7 @@ postList.addEventListener("click", async (event) => {
 
       await loadPosts();
     } catch (error) {
-      alert(error.message);
-      console.error(error);
+      reportFailure(error, "Unable to submit your comment. Please try again.");
     }
 
     return;
@@ -290,15 +296,18 @@ postList.addEventListener("click", async (event) => {
 
     try {
       const response = await fetch("/api/posts");
+      await checkResponse(response);
       const posts = await response.json();
 
       const post = posts.find((item) => item.id === postId);
 
       if (!post) {
-        return;
+        throw new InteractionError("This post is no longer available.");
       }
 
       postContent.value = post.content;
+      postLocation.value = post.location ?? "";
+      resetPostLocation();
       editingPostId = post.id;
       createPostButton.textContent = "Save Changes";
 
@@ -309,7 +318,7 @@ postList.addEventListener("click", async (event) => {
         behavior: "smooth"
       });
     } catch (error) {
-      console.error(error);
+      reportFailure(error, "Unable to open this post for editing. Please try again.");
     }
 
     return;
@@ -326,13 +335,11 @@ postList.addEventListener("click", async (event) => {
         method: "DELETE"
       });
 
-      if (!response.ok) {
-        throw new Error("Unable to delete post.");
-      }
+      await checkResponse(response);
 
       await loadPosts();
     } catch (error) {
-      console.error(error);
+      reportFailure(error, "Unable to delete this post. Please try again.");
     }
   }
 });
@@ -344,9 +351,7 @@ async function loadUserProfile(username) {
   try {
     const response = await fetch("/api/users");
 
-    if (!response.ok) {
-      throw new Error("Unable to load users.");
-    }
+    await checkResponse(response);
 
     const users = await response.json();
 
@@ -355,7 +360,7 @@ async function loadUserProfile(username) {
     );
 
     if (!user) {
-      throw new Error("User not found.");
+      throw new InteractionError("User not found.");
     }
 
     profileName.textContent = user.name;
@@ -382,8 +387,10 @@ async function loadUserProfile(username) {
       editProfileButton.style.display = "none";
       profileForm.classList.remove("active");
     }
+    return true;
   } catch (error) {
-    console.error(error);
+    reportFailure(error, "Unable to load this profile. Please try again.");
+    return false;
   }
 }
 
@@ -468,14 +475,14 @@ discoverResults.addEventListener("click", async (event) => {
 
   const username = event.target.dataset.username;
 
-  await loadUserProfile(username);
+  if (!await loadUserProfile(username)) return;
 
   discoverView.classList.remove("active");
   profileView.classList.add("active");
 });
 
 profileButton.addEventListener("click", async () => {
-  await loadUserProfile("@mikas");
+  if (!await loadUserProfile("@mikas")) return;
 
   feed.style.display = "none";
   discoverView.classList.remove("active");
@@ -488,48 +495,60 @@ homeButton.addEventListener("click", () => {
   feed.style.display = "";
 });
 
-const locationOptions = document.querySelector("#location-options");
-const locationStatus = document.querySelector("#location-status");
-let locationTimer;
-let locationRequest;
+const resetLocationSuggestions = setupLocationSearch(
+  editLocation, document.querySelector("#location-options"), document.querySelector("#location-status")
+);
+const resetPostLocation = setupLocationSearch(
+  postLocation, document.querySelector("#post-location-options"), document.querySelector("#post-location-status")
+);
 
-function resetLocationSuggestions() {
-  clearTimeout(locationTimer);
-  locationRequest?.abort();
-  locationOptions.replaceChildren();
-  locationStatus.textContent = "Type 3 characters for city suggestions.";
-}
+function setupLocationSearch(input, locationOptions, locationStatus) {
+  let locationTimer;
+  let locationRequest;
 
-editLocation.addEventListener("input", () => {
-  const query = editLocation.value.trim();
-  const selected = Array.from(locationOptions.options).some(option => option.value === query);
-  resetLocationSuggestions();
-  if (selected || query.length > 100) {
-    locationStatus.textContent = "";
-    return;
+  function resetLocationSuggestions() {
+    clearTimeout(locationTimer);
+    locationRequest?.abort();
+    locationOptions.replaceChildren();
+    locationStatus.textContent = "Type 3 characters for city suggestions.";
   }
-  if (query.length < 3) return;
 
-  locationTimer = setTimeout(async () => {
-    locationRequest = new AbortController();
-    const { signal } = locationRequest;
-    locationStatus.textContent = "Searching cities…";
-    try {
-      const response = await fetch(`/api/locations?q=${encodeURIComponent(query)}`, { signal });
-      if (!response.ok) throw new Error("Location lookup failed");
-      const cities = await response.json();
-      if (signal.aborted) return;
-      locationOptions.replaceChildren(...cities.map(city => new Option(city, city)));
-      locationStatus.textContent = cities.length
-        ? "Choose a city or enter your own location."
-        : "No cities found. You can enter your own location.";
-    } catch {
-      if (!signal.aborted) {
-        locationStatus.textContent = "Suggestions unavailable. Enter your location manually.";
-      }
+  input.addEventListener("input", () => {
+    const query = input.value.trim();
+    const selected = Array.from(locationOptions.options).some(option => option.value === query);
+    resetLocationSuggestions();
+    if (query.length > 100) {
+      locationStatus.textContent = "Search using up to 100 characters.";
+      return;
     }
-  }, 350);
-});
+    if (selected) {
+      locationStatus.textContent = "";
+      return;
+    }
+    if (query.length < 3) return;
+
+    locationTimer = setTimeout(async () => {
+      locationRequest = new AbortController();
+      const { signal } = locationRequest;
+      locationStatus.textContent = "Searching cities…";
+      try {
+        const response = await fetch(`/api/locations?q=${encodeURIComponent(query)}`, { signal });
+        if (!response.ok) throw new Error("Location lookup failed");
+        const cities = (await response.json()).filter(city => city.length <= (input.maxLength > 0 ? input.maxLength : Infinity));
+        if (signal.aborted) return;
+        locationOptions.replaceChildren(...cities.map(city => new Option(city, city)));
+        locationStatus.textContent = cities.length
+          ? "Choose a city or enter your own location."
+          : "No cities found. You can enter your own location.";
+      } catch {
+        if (!signal.aborted) {
+          locationStatus.textContent = "Suggestions unavailable. Enter your location manually.";
+        }
+      }
+    }, 350);
+  });
+  return resetLocationSuggestions;
+}
 
 editProfileButton.addEventListener("click", () => {
   resetLocationSuggestions();
@@ -555,6 +574,8 @@ profileForm.addEventListener("submit", async (event) => {
   const location = editLocation.value.trim();
 
   if (!name || !bio || !location) {
+    window.alert("Enter your name, bio, and location before saving.");
+    (!name ? editName : !bio ? editBio : editLocation).focus();
     return;
   }
 
@@ -571,9 +592,7 @@ profileForm.addEventListener("submit", async (event) => {
       })
     });
 
-    if (!response.ok) {
-      throw new Error("Unable to update profile.");
-    }
+    await checkResponse(response);
 
     profileForm.classList.remove("active");
     editProfileButton.style.display = "";
@@ -581,7 +600,7 @@ profileForm.addEventListener("submit", async (event) => {
     resetLocationSuggestions();
     await loadUserProfile("@mikas");
   } catch (error) {
-    console.error(error);
+    reportFailure(error, "Unable to save your profile. Please try again.");
   }
 });
 

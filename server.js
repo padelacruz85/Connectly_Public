@@ -136,7 +136,20 @@ app.put("/api/users/:username", (req, res) => {
   });
 });
 
-app.post("/api/posts", moderationMiddleware, (req, res) => {
+function validatePostLocation(req, res, next) {
+  const location = req.body?.location;
+  if (location === undefined) return next();
+  if (typeof location !== "string" || location.trim().length > 100 ||
+      /[\x00-\x1f\x7f]/.test(location)) {
+    return res.status(400).json({
+      message: "Enter a single-line location of up to 100 characters or leave it blank."
+    });
+  }
+  req.body.location = location.trim();
+  next();
+}
+
+app.post("/api/posts", validatePostLocation, moderationMiddleware, (req, res) => {
   const postsPath = path.join(app.locals.dataDir, "posts.json");
   const usersPath = path.join(app.locals.dataDir, "users.json");
   const content = res.locals.content;
@@ -174,6 +187,7 @@ app.post("/api/posts", moderationMiddleware, (req, res) => {
         author: currentUser.name,
         username: currentUser.username,
         content: content,
+        location: req.body.location ?? "",
         likes: 0,
         likedBy: [],
         comments: []
@@ -248,7 +262,7 @@ app.delete("/api/posts/:id", (req, res) => {
   });
 });
 
-app.put("/api/posts/:id", moderationMiddleware, (req, res) => {
+app.put("/api/posts/:id", validatePostLocation, moderationMiddleware, (req, res) => {
   const postsPath = path.join(app.locals.dataDir, "posts.json");
   const postId = Number(req.params.id);
   const content = res.locals.content;
@@ -276,6 +290,7 @@ app.put("/api/posts/:id", moderationMiddleware, (req, res) => {
     }
 
     post.content = content;
+    if (req.body.location !== undefined) post.location = req.body.location;
 
     fs.writeFile(
       postsPath,

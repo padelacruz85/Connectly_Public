@@ -112,6 +112,36 @@ body {
   font: inherit;
 }
 
+.post-place {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+
+.post-place input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.post-place small {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.post-place small, .post-location {
+  color: #475569;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.post-location { margin: 4px 0 0; }
+
 .create-post button {
   margin-top: 12px;
   padding: 10px 20px;

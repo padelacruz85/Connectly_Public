@@ -26,6 +26,43 @@ after(async () => {
   await new Promise(resolve => server.close(resolve));
 });
 
+test("post locations persist independently and support edits and removal", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "connectly-places-"));
+  app.locals.dataDir = dir;
+  t.after(async () => {
+    app.locals.dataDir = originalDir;
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+  await fs.writeFile(path.join(dir, "users.json"), JSON.stringify([
+    { name: "Mika", username: "@mikas", location: "Cebu" }
+  ]));
+  await fs.writeFile(path.join(dir, "posts.json"), "[]");
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ results: [{ flagged: false }] })
+  );
+  const url = baseUrl + "/api/posts";
+  const save = (id, location) => localFetch(id ? url + "/" + id : url, {
+    method: id ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: "Trip", location })
+  });
+  const read = async () => (await (await localFetch(url)).json())[0].location;
+  const created = await save(null, "  Manila  ");
+  assert.equal(created.status, 201);
+  const { id } = await created.json();
+  assert.equal(await read(), "Manila");
+  assert.equal((await save(id)).status, 200);
+  assert.equal(await read(), "Manila");
+  assert.equal((await save(id, "Makati")).status, 200);
+  for (const invalid of [123, {}, "x".repeat(101), "a\nb"]) {
+    assert.equal((await save(id, invalid)).status, 400);
+    assert.equal((await save(null, invalid)).status, 400);
+    assert.equal(await read(), "Makati");
+  }
+  assert.equal((await save(id, "")).status, 200);
+  assert.equal(await read(), "");
+});
+
 for (const [action, method, route, savedContent] of [
   ["new post", "POST", "/api/posts", posts => posts[0].content],
   ["post edit", "PUT", "/api/posts/1", posts => posts[0].content],

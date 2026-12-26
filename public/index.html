@@ -40,6 +40,17 @@
             rows="3"
         ></textarea>
 
+        <div class="post-place">
+          <label for="post-location">Location (optional)</label>
+          <input id="post-location" type="search" list="post-location-options"
+                 placeholder="Search or enter a city" maxlength="100"
+                 autocomplete="off" aria-describedby="post-location-status">
+          <datalist id="post-location-options"></datalist>
+          <small>
+            <span id="post-location-status" role="status">Type 3 characters for city suggestions.</span>
+            <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Powered by Geoapify</a>
+          </small>
+        </div>
         <button id="create-post-button" type="button">Post</button>
       </div>
 

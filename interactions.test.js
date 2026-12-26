@@ -1,0 +1,110 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+async function setup() {
+  const nodes = new Map();
+  const alerts = [];
+  function node(selector) {
+    if (!nodes.has(selector)) {
+      nodes.set(selector, {
+        style: {},
+        value: "draft",
+        classList: new Set(),
+        querySelector: node,
+        addEventListener(type, handler) { this[type] = handler; },
+        options: [],
+        replaceChildren(...items) { this.options = items; },
+        focus() { this.focused = true; }
+      });
+    }
+    return nodes.get(selector);
+  }
+  const context = {
+    document: { querySelector: node, getElementById: node, createElement: node },
+    window: { alert: message => alerts.push(message), scrollTo() {} },
+    AbortController, clearTimeout,
+    Option: class { constructor(value) { this.value = value; } },
+    console: { error() {} },
+    fetch: async url => Response.json(url === "/api/users"
+      ? [{ name: "Test", username: "@mikas" }] : [])
+  };
+  vm.runInNewContext(fs.readFileSync(require.resolve("./public/script.js"), "utf8"), context);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(alerts, []);
+  context.fetch = async () => { throw new TypeError("offline"); };
+  const click = action => node("#post-list").click({
+    target: { classList: { contains: name => name === action }, dataset: { id: "1" } }
+  });
+  return { context, node, alerts, click };
+}
+
+test("post search handles no matches, outages, selection and failed saves", async () => {
+  const { context, node, alerts, click } = await setup();
+  const input = node("#post-location");
+  const status = node("#post-location-status");
+  context.setTimeout = callback => { context.search = callback; };
+  input.value = "Man";
+  input.input();
+  await context.search();
+  assert.match(status.textContent, /manually/);
+  context.fetch = async () => Response.json([]);
+  input.input();
+  await context.search();
+  assert.match(status.textContent, /No cities/);
+  context.fetch = async () => Response.json(["Manila"]);
+  input.input();
+  await context.search();
+  input.value = node("#post-location-options").options[0].value;
+  input.input();
+  let payload;
+  context.fetch = async (_, request) => {
+    payload = JSON.parse(request.body);
+    return Response.json({ message: "Rejected" }, { status: 422 });
+  };
+  await node("#create-post-button").click();
+  assert.equal(alerts.pop(), "Rejected");
+  assert.equal(payload.location, "Manila");
+  assert.equal(input.value, "Manila");
+  assert.equal(node("#post-content").value, "draft");
+  context.fetch = async () => Response.json([{ id: 1, content: "Trip", location: "Cebu" }]);
+  await click("edit-post");
+  assert.equal(input.value, "Cebu");
+});
+
+test("network failures give action-specific feedback and retain drafts", async () => {
+  const { node, alerts, click } = await setup();
+  await node("#create-post-button").click();
+  assert.match(alerts.pop(), /save your post/);
+  assert.equal(node("#post-content").value, "draft");
+  for (const [action, message] of [
+    ["like-post", /like/], ["edit-post", /editing/],
+    ["delete-post", /delete/], ["submit-comment", /comment/]
+  ]) {
+    await click(action);
+    assert.match(alerts.pop(), message);
+  }
+  assert.equal(node(".comment-input").value, "draft");
+  await node("#profile-form").submit({ preventDefault() {} });
+  assert.match(alerts.pop(), /save your profile/);
+  assert.equal(node("#edit-name").value, "draft");
+});
+
+test("failed profile lookup keeps the feed visible", async () => {
+  const { node, alerts, click } = await setup();
+  await click("user-link");
+  assert.match(alerts.pop(), /load this profile/);
+  assert.notEqual(node(".feed").style.display, "none");
+  assert.equal(node("#profile-view").classList.has("active"), false);
+});
+
+test("server rejection and missing edit target are explained", async () => {
+  const { context, alerts, click } = await setup();
+  context.fetch = async () => Response.json({ message: "Permission denied" }, { status: 403 });
+  await click("delete-post");
+  assert.equal(alerts.pop(), "Permission denied");
+  context.fetch = async () => Response.json([]);
+  await click("edit-post");
+  assert.match(alerts.pop(), /no longer available/);
+});
