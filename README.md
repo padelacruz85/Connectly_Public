@@ -109,6 +109,8 @@ The create and edit endpoints accept multipart form data with an `image` file. M
 
 Before saving a new post, an edited post or a new comment, Express runs the middleware in `moderation.js`. It trims the text and sends it to OpenAI's `/v1/moderations` endpoint using `omni-moderation-latest`. Only text that receives a valid, unflagged result reaches the save handler.
 
+Connectly checks all 13 categories in the [OpenAI moderation guide](https://developers.openai.com/api/docs/guides/moderation). Each category must have a boolean flag and a matching finite numeric score from 0 through 1. Additional categories must also have matching scores. Missing or malformed data stops publication with HTTP 502. An overall flag or any individual category flag blocks publication with HTTP 422. Connectly uses OpenAI's classifications without applying a separate score cutoff.
+
 | HTTP status | Why the submission was not saved |
 | --- | --- |
 | 400 | Content is missing, blank or not a string. |
@@ -118,7 +120,11 @@ Before saving a new post, an edited post or a new comment, Express runs the midd
 | 503 | The server has no OpenAI API key. |
 | 504 | Moderation exceeded 20 seconds with an upload or five seconds for text alone. |
 
-## Geoapify city suggestions
+## Geoapify city search and validation
+
+Posts and profiles use autocomplete while typing. On save, the server checks nonempty locations with [Geoapify forward geocoding](https://apidocs.geoapify.com/docs/geocoding/forward-geocoding/) at `/v1/geocode/search`. Connectly requires a city match with a confidence of at least 0.8 and rejects tied top matches for different cities. Include a region and country if a search is ambiguous.
+
+The original location text is retained alongside `locationDetails` containing the formatted city, latitude, longitude and confidence. Expand a post's location to inspect them. Coordinates describe the city, not the user's device. Confidence describes the search match. If the service is unavailable, new manual locations are saved as unverified. Changing or clearing a location removes stale coordinates. Older records remain readable without migration.
 
 Restart with `npm start`. In Edit Profile, type at least three characters in Location. Select a city and save the profile to keep it. Manual entry works without a key.
 

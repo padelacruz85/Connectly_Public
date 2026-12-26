@@ -1,6 +1,7 @@
 const { test, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const moderate = require("./moderation");
+const moderationResult = require("./moderation.fixture");
 
 const originalKey = process.env.OPENAI_API_KEY;
 beforeEach(() => {
@@ -25,7 +26,7 @@ async function submit(t, reply, content = "  Hello  ", path = "/api/posts") {
 
 test("approved text reaches the save handler exactly as checked", async (t) => {
   const { res, next, request } = await submit(t, async () =>
-    Response.json({ results: [{ flagged: false }] })
+    Response.json({ results: [moderationResult(false)] })
   );
   assert.equal(request.mock.callCount(), 1);
   const [url, options] = request.mock.calls[0].arguments;
@@ -68,13 +69,47 @@ test("missing key prevents submission", async (t) => {
   assertRejected(await submit(t, async () => {}), 503, 0);
 });
 
+for (const [label, change] of [
+  ["missing categories", r => delete r.categories],
+  ["missing scores", r => delete r.category_scores],
+  ["array of categories", r => { r.categories = []; }],
+  ["missing required pair", r => { delete r.categories.illicit; delete r.category_scores.illicit; }],
+  ["non-boolean category", r => { r.categories.hate = "false"; }],
+  ["missing category score", r => delete r.category_scores["sexual/minors"]],
+  ["unpaired score", r => { r.category_scores.extra = 0; }],
+  ["unpaired category", r => { r.categories.extra = false; }],
+  ["negative score", r => { r.category_scores.violence = -0.01; }],
+  ["score above one", r => { r.category_scores.hate = 1.01; }],
+  ["string score", r => { r.category_scores.harassment = "0.1"; }],
+  ["null score", r => { r.category_scores["self-harm"] = null; }]
+]) {
+  test(label + " prevents saving", async t => {
+    const result = moderationResult(false);
+    change(result);
+    assertRejected(await submit(t, () => Response.json({ results: [result] })), 502, 1);
+  });
+}
+
+test("a category flag overrides a false overall flag, including at score boundaries", async t => {
+  const result = moderationResult(false);
+  result.categories.violence = true;
+  result.category_scores.violence = 1;
+  result.category_scores.hate = 0;
+  assertRejected(await submit(t, () => Response.json({ results: [result] })), 422, 1);
+});
+
+test("the overall flag still blocks content when individual flags are false", async t => {
+  const result = { ...moderationResult(false), flagged: true };
+  assertRejected(await submit(t, () => Response.json({ results: [result] })), 422, 1);
+});
+
 for (const [label, status, reply] of [
-  ["flagged text", 422, () => Response.json({ results: [{ flagged: true }] })],
+  ["flagged text", 422, () => Response.json({ results: [moderationResult(true)] })],
   ["upstream error", 502, () => new Response(null, { status: 429 })],
   ["network failure", 502, () => { throw new TypeError("offline"); }],
   ["invalid JSON", 502, () => new Response("invalid")],
   ["missing results", 502, () => Response.json({})],
-  ["invalid flag", 502, () => Response.json({ results: [{ flagged: "false" }] })],
+  ["invalid flag", 502, () => Response.json({ results: [moderationResult("false")] })],
   ["timeout", 504, () => { throw new DOMException("timeout", "TimeoutError"); }]
 ]) {
   test(label + " prevents saving", async (t) => {

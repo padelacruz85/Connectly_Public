@@ -30,6 +30,12 @@ async function moderateContent(content, image) {
   );
 }
 
+const requiredCategories = [
+  "harassment", "harassment/threatening", "hate", "hate/threatening",
+  "illicit", "illicit/violent", "self-harm", "self-harm/intent",
+  "self-harm/instructions", "sexual", "sexual/minors", "violence", "violence/graphic"
+];
+
 function validateModeration(data) {
   if (
     !Array.isArray(data?.results) ||
@@ -39,13 +45,30 @@ function validateModeration(data) {
     throw new Error("Invalid moderation response.");
   }
 
-  return data.results[0];
+  const result = data.results[0];
+  const { categories, category_scores: scores } = result;
+  for (const map of [categories, scores]) {
+    if (!map || typeof map !== "object" || Array.isArray(map)) {
+      throw new Error("Missing moderation categories or scores.");
+    }
+  }
+  // Validate future categories too, including keys present in only one map.
+  const names = new Set([...requiredCategories, ...Object.keys(categories), ...Object.keys(scores)]);
+  for (const name of names) {
+    const score = scores[name];
+    if (!name.trim() || !Object.hasOwn(categories, name) || typeof categories[name] !== "boolean" ||
+        !Object.hasOwn(scores, name) || !Number.isFinite(score) || score < 0 || score > 1) {
+      throw new Error("Invalid moderation category or score.");
+    }
+  }
+  return result;
 }
 
 function transformModeration(result) {
+  const flagged = result.flagged || Object.values(result.categories).some(Boolean);
   return {
-    flagged: result.flagged,
-    allowed: !result.flagged
+    flagged,
+    allowed: !flagged
   };
 }
 

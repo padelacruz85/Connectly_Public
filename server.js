@@ -89,7 +89,7 @@ app.get("/api/users", (req, res) => {
   });
 });
 
-app.put("/api/users/:username", (req, res) => {
+app.put("/api/users/:username", validateLocation, (req, res) => {
   const usersPath = path.join(app.locals.dataDir, "users.json");
   const username = req.params.username;
 
@@ -124,7 +124,7 @@ app.put("/api/users/:username", (req, res) => {
 
     user.name = name;
     user.bio = bio;
-    user.location = location;
+    setLocation(user, location, res.locals.locationDetails);
 
     fs.writeFile(
       usersPath,
@@ -143,7 +143,14 @@ app.put("/api/users/:username", (req, res) => {
   });
 });
 
-function validatePostLocation(req, res, next) {
+function setLocation(record, location, details) {
+  if (location === undefined) return;
+  if (details) record.locationDetails = details;
+  else if (!location || record.location !== location) delete record.locationDetails;
+  record.location = location;
+}
+
+async function validateLocation(req, res, next) {
   const location = req.body?.location;
   if (location === undefined) return next();
   if (typeof location !== "string" || location.trim().length > 100 ||
@@ -153,10 +160,22 @@ function validatePostLocation(req, res, next) {
     });
   }
   req.body.location = location.trim();
+  if (!req.body.location) return next();
+  try {
+    res.locals.locationDetails = await getLocations.forwardGeocode(req.body.location);
+  } catch {
+    // Keep manual entry available during outages, without inventing coordinates.
+    return next();
+  }
+  if (!res.locals.locationDetails) {
+    return res.status(422).json({
+      message: "Could not identify a unique city with enough confidence. Include the region and country or choose a suggestion."
+    });
+  }
   next();
 }
 
-app.post("/api/posts", receiveImage, validatePostLocation, moderationMiddleware, (req, res) => {
+app.post("/api/posts", receiveImage, validateLocation, moderationMiddleware, (req, res) => {
   const postsPath = path.join(app.locals.dataDir, "posts.json");
   const usersPath = path.join(app.locals.dataDir, "users.json");
   const content = res.locals.content;
@@ -195,6 +214,7 @@ app.post("/api/posts", receiveImage, validatePostLocation, moderationMiddleware,
         username: currentUser.username,
         content: content,
         location: req.body.location ?? "",
+        locationDetails: res.locals.locationDetails,
         likes: 0,
         likedBy: [],
         comments: []
@@ -241,7 +261,7 @@ app.delete("/api/posts/:id", (req, res) => {
   });
 });
 
-app.put("/api/posts/:id", receiveImage, validatePostLocation, moderationMiddleware, (req, res) => {
+app.put("/api/posts/:id", receiveImage, validateLocation, moderationMiddleware, (req, res) => {
   const postsPath = path.join(app.locals.dataDir, "posts.json");
   const postId = Number(req.params.id);
   const content = res.locals.content;
@@ -269,7 +289,7 @@ app.put("/api/posts/:id", receiveImage, validatePostLocation, moderationMiddlewa
     }
 
     post.content = content;
-    if (req.body.location !== undefined) post.location = req.body.location;
+    setLocation(post, req.body.location, res.locals.locationDetails);
 
     savePosts(req, res, posts, post, post.image);
   });

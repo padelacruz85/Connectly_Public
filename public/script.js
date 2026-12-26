@@ -72,6 +72,11 @@ function userButton(className, name, username) {
   return node;
 }
 
+function geographicSummary(details) {
+  if (!details) return "Unverified location";
+  return `${details.formatted} · Latitude ${details.latitude.toFixed(5)} · Longitude ${details.longitude.toFixed(5)} · Match confidence ${Math.round(details.confidence * 100)}%`;
+}
+
 function renderPost(post) {
   const article = element("article", "post");
   const header = element("div", "post-header");
@@ -80,7 +85,12 @@ function renderPost(post) {
     userButton("user-link", post.author, post.username),
     element("span", null, post.username)
   );
-  if (post.location) author.append(element("p", "post-location", "📍 " + post.location));
+  if (post.location) {
+    const place = element("details", "post-location");
+    place.append(element("summary", null, "📍 " + post.location),
+      element("small", null, geographicSummary(post.locationDetails)));
+    author.append(place);
+  }
   header.append(element("div", "post-avatar", post.author.charAt(0)), author);
   article.append(header, element("p", "post-content", post.content));
 
@@ -400,6 +410,8 @@ async function loadUserProfile(username) {
     profileUsername.textContent = user.username;
     profileBio.textContent = user.bio;
     profileLocation.textContent = user.location;
+    document.querySelector("#profile-geography").textContent =
+      user.location ? geographicSummary(user.locationDetails) : "";
 
     const initials = user.name
       .split(" ")
@@ -555,7 +567,7 @@ function setupLocationSearch(input, locationOptions, locationStatus) {
       return;
     }
     if (selected) {
-      locationStatus.textContent = "";
+      locationStatus.textContent = "City and coordinates will be checked when you save.";
       return;
     }
     if (query.length < 3) return;

@@ -1,6 +1,7 @@
 const { test, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const getLocations = require("./geoapify");
+const { forwardGeocode } = getLocations;
 
 const originalKey = process.env.GEOAPIFY_API_KEY;
 beforeEach(() => {
@@ -20,6 +21,38 @@ async function search(q) {
   await getLocations({ query: { q } }, res);
   return { status: res.statusCode, body: res.body };
 }
+
+const city = { formatted: "Manila, Philippines", result_type: "city",
+  lat: 14.59, lon: 120.98, rank: { confidence: 0.8 } };
+
+test("forward geocoding accepts the minimum confidence and maps coordinates", async t => {
+  const request = t.mock.method(globalThis, "fetch", async () => Response.json({ results: [city] }));
+  assert.deepEqual(await forwardGeocode("Manila"), {
+    formatted: city.formatted, latitude: 14.59, longitude: 120.98, confidence: 0.8
+  });
+  const url = new URL(request.mock.calls[0].arguments[0]);
+  assert.equal(url.origin + url.pathname, "https://api.geoapify.com/v1/geocode/search");
+  assert.equal(url.searchParams.get("text"), "Manila");
+  assert.equal(url.searchParams.get("type"), "city");
+});
+
+test("unmatched, ambiguous, non-city and low-confidence searches require clarification", async t => {
+  const request = t.mock.method(globalThis, "fetch");
+  for (const results of [[], [city, { ...city, formatted: "Another city" }],
+    [{ ...city, result_type: "country" }], [{ ...city, rank: { confidence: 0.79 } }]]) {
+    request.mock.mockImplementation(async () => Response.json({ results }));
+    assert.equal(await forwardGeocode("Manila"), null);
+  }
+});
+
+test("out-of-range or missing geography never produces verified details", async t => {
+  const request = t.mock.method(globalThis, "fetch");
+  for (const invalid of [{ lat: 91 }, { lon: -181 }, { lat: null },
+    { rank: {} }, { rank: { confidence: 1.1 } }]) {
+    request.mock.mockImplementation(async () => Response.json({ results: [{ ...city, ...invalid }] }));
+    await assert.rejects(forwardGeocode("Manila"), /Invalid geographic data/);
+  }
+});
 
 test("requests city suggestions and returns unique nonempty names in order", async t => {
   const results = [" Manila ", "", "Manila", "Manila City"].map(formatted => ({ formatted }));

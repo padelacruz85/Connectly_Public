@@ -154,6 +154,8 @@ body {
 }
 
 .post-location { margin: 4px 0 0; }
+.post-location summary { cursor: pointer; }
+.post-location small, #profile-geography { display: block; margin-top: 4px; }
 
 .create-post button {
   margin-top: 12px;

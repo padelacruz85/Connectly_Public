@@ -5,15 +5,18 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const app = require("./server");
+const moderationResult = require("./moderation.fixture");
 
 // Keep real HTTP for localhost while mocking the moderation client's fetch.
 const localFetch = globalThis.fetch;
 const originalKey = process.env.OPENAI_API_KEY;
+const originalGeoKey = process.env.GEOAPIFY_API_KEY;
 const originalDir = app.locals.dataDir;
 let server;
 let baseUrl;
 
 before(async () => {
+  process.env.GEOAPIFY_API_KEY = "test-geo";
   process.env.OPENAI_API_KEY = "test-key";
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -21,6 +24,8 @@ before(async () => {
 });
 
 after(async () => {
+  if (originalGeoKey === undefined) delete process.env.GEOAPIFY_API_KEY;
+  else process.env.GEOAPIFY_API_KEY = originalGeoKey;
   if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
   else process.env.OPENAI_API_KEY = originalKey;
   await new Promise(resolve => server.close(resolve));
@@ -39,9 +44,10 @@ test("image validation, moderation, publication and cleanup", async t => {
   const png = await sharp({ create: { width: 12, height: 12, channels: 3, background: "blue" } }).png().toBuffer();
   let flagged = true;
   let input;
-  const mock = t.mock.method(globalThis, "fetch", async (_, options) => {
+  const mock = t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url.includes("geoapify.com")) return new Response(null, { status: 503 });
     input = JSON.parse(options.body).input;
-    return Response.json({ results: [{ flagged }] });
+    return Response.json({ results: [moderationResult(flagged)] });
   });
   const url = baseUrl + "/api/posts";
   function upload(bytes, id) {
@@ -99,9 +105,14 @@ test("post locations persist independently and support edits and removal", async
     { name: "Mika", username: "@mikas", location: "Cebu" }
   ]));
   await fs.writeFile(path.join(dir, "posts.json"), "[]");
-  t.mock.method(globalThis, "fetch", async () =>
-    Response.json({ results: [{ flagged: false }] })
-  );
+  t.mock.method(globalThis, "fetch", async url => {
+    if (!url.includes("geoapify.com")) return Response.json({ results: [moderationResult(false)] });
+    const city = new URL(url).searchParams.get("text");
+    if (city === "Unknown") return Response.json({ results: [] });
+    if (city === "Offline") throw new Error("offline");
+    return Response.json({ results: [{ formatted: city, result_type: "city",
+      lat: 14.59, lon: 120.98, rank: { confidence: 0.97 } }] });
+  });
   const url = baseUrl + "/api/posts";
   const save = (id, location) => localFetch(id ? url + "/" + id : url, {
     method: id ? "PUT" : "POST",
@@ -109,18 +120,33 @@ test("post locations persist independently and support edits and removal", async
     body: JSON.stringify({ content: "Trip", location })
   });
   const read = async () => (await (await localFetch(url)).json())[0].location;
+  const updateProfile = location => localFetch(baseUrl + "/api/users/@mikas", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Mika", bio: "Hello", location, locationDetails: { latitude: 90 } })
+  });
+  assert.equal((await updateProfile("Manila")).status, 200);
+  assert.equal((await updateProfile("Unknown")).status, 422);
+  const users = await (await localFetch(baseUrl + "/api/users")).json();
+  assert.equal(users[0].locationDetails.latitude, 14.59);
   const created = await save(null, "  Manila  ");
   assert.equal(created.status, 201);
   const { id } = await created.json();
   assert.equal(await read(), "Manila");
+  const details = async () => (await (await localFetch(url)).json())[0].locationDetails;
+  assert.deepEqual(await details(), { formatted: "Manila", latitude: 14.59, longitude: 120.98, confidence: 0.97 });
+  assert.equal((await save(id, "Unknown")).status, 422);
+  assert.equal((await details()).formatted, "Manila");
   assert.equal((await save(id)).status, 200);
   assert.equal(await read(), "Manila");
   assert.equal((await save(id, "Makati")).status, 200);
+  assert.equal((await details()).formatted, "Makati");
   for (const invalid of [123, {}, "x".repeat(101), "a\nb"]) {
     assert.equal((await save(id, invalid)).status, 400);
     assert.equal((await save(null, invalid)).status, 400);
     assert.equal(await read(), "Makati");
   }
+  assert.equal((await save(id, "Offline")).status, 200);
+  assert.equal(await details(), undefined);
   assert.equal((await save(id, "")).status, 200);
   assert.equal(await read(), "");
 });
@@ -146,7 +172,7 @@ for (const [action, method, route, savedContent] of [
     ]));
 
     const moderation = t.mock.method(globalThis, "fetch", async () =>
-      Response.json({ results: [{ flagged: true }] })
+      Response.json({ results: [moderationResult(true)] })
     );
     function submit(content) {
       return localFetch(baseUrl + route, {
@@ -162,9 +188,15 @@ for (const [action, method, route, savedContent] of [
     assert.equal(moderation.mock.callCount(), 1);
     assert.deepEqual(await fs.readFile(postsPath), before);
 
+    const incomplete = moderationResult(false);
+    delete incomplete.category_scores.violence;
+    moderation.mock.mockImplementation(async () => Response.json({ results: [incomplete] }));
+    assert.equal((await submit("Unchecked submission")).status, 502);
+    assert.deepEqual(await fs.readFile(postsPath), before);
+
     // Confirm the route actually writes to the file being checked.
     moderation.mock.mockImplementation(async () =>
-      Response.json({ results: [{ flagged: false }] })
+      Response.json({ results: [moderationResult(false)] })
     );
     const approved = await submit("Approved submission");
     assert.equal(approved.status, method === "PUT" ? 200 : 201);
