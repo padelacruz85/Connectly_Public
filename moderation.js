@@ -1,4 +1,17 @@
 async function moderateContent(content, image) {
+  const requestBody = JSON.stringify({
+    model: "omni-moderation-latest",
+    input: image ? [
+      { type: "text", text: content },
+      {
+        type: "image_url",
+        image_url: {
+          url: "data:image/jpeg;base64," + image.toString("base64")
+        }
+      }
+    ] : content
+  });
+
   const response = await fetch(
     "https://api.openai.com/v1/moderations",
     {
@@ -8,13 +21,7 @@ async function moderateContent(content, image) {
         "Authorization":
           `Bearer ${process.env.OPENAI_API_KEY}`
       },
-      body: JSON.stringify({
-        model: "omni-moderation-latest",
-        input: image ? [
-          { type: "text", text: content },
-          { type: "image_url", image_url: { url: "data:image/jpeg;base64," + image.toString("base64") } }
-        ] : content
-      }),
+      body: requestBody,
       signal: AbortSignal.timeout(image ? 20000 : 5000)
     }
   );
