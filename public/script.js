@@ -32,6 +32,7 @@ const editLocation = document.querySelector("#edit-location");
 const cancelProfileEdit = document.querySelector("#cancel-profile-edit");
 
 let editingPostId = null;
+const cancelPostEdit = document.querySelector("#cancel-post-edit");
 
 class InteractionError extends Error {}
 
@@ -75,6 +76,74 @@ function userButton(className, name, username) {
 function geographicSummary(details) {
   if (!details) return "Unverified location";
   return `${details.formatted} · Latitude ${details.latitude.toFixed(5)} · Longitude ${details.longitude.toFixed(5)} · Match confidence ${Math.round(details.confidence * 100)}%`;
+}
+
+function renderComment(postId, comment) {
+  const row = element("div", "comment");
+  const text = element("p", null, comment.content);
+  row.append(element("strong", null, comment.author), element("span", null, comment.username), text);
+  if (comment.username !== "@mikas") return row;
+
+  const edit = button("edit-comment", "Edit");
+  const form = element("form", "comment-editor");
+  const input = element("textarea", "comment-input");
+  input.rows = 2;
+  input.setAttribute("aria-label", "Edit your comment");
+  const save = button("save-comment", "Save Changes");
+  save.type = "submit";
+  const cancel = button("cancel-comment", "Cancel");
+  form.hidden = true;
+  form.append(input, save, cancel);
+  const remove = button("delete-comment", "Delete");
+  row.append(edit, form, remove);
+  remove.addEventListener("click", async () => {
+    if (remove.disabled || !window.confirm("Delete your comment? This cannot be undone.")) return;
+    edit.disabled = remove.disabled = true;
+    try {
+      const response = await fetch(`/api/posts/${postId}/comments/${comment.id}`, {
+        method: "DELETE"
+      });
+      await checkResponse(response);
+      row.remove();
+    } catch (error) {
+      edit.disabled = remove.disabled = false;
+      reportFailure(error, "Unable to delete your comment. Please try again.");
+    }
+  });
+
+  function closeEditor() {
+    form.hidden = true;
+    remove.hidden = edit.hidden = text.hidden = false;
+    input.value = "";
+    edit.focus();
+  }
+  edit.addEventListener("click", () => {
+    input.value = text.textContent;
+    remove.hidden = edit.hidden = text.hidden = true;
+    form.hidden = false;
+    input.focus();
+  });
+  cancel.addEventListener("click", closeEditor);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    input.disabled = save.disabled = cancel.disabled = true;
+    try {
+      const response = await fetch(`/api/posts/${postId}/comments/${comment.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: input.value.trim() })
+      });
+      await checkResponse(response);
+      text.textContent = (await response.json()).content;
+      closeEditor();
+    } catch (error) {
+      reportFailure(error, "Unable to save your comment. Please try again.");
+    } finally {
+      input.disabled = save.disabled = cancel.disabled = false;
+    }
+  });
+  return row;
 }
 
 function renderPost(post) {
@@ -122,13 +191,7 @@ function renderPost(post) {
 
   const comments = element("div", "comments");
   for (const comment of post.comments || []) {
-    const row = element("div", "comment");
-    row.append(
-      element("strong", null, comment.author),
-      element("span", null, comment.username),
-      element("p", null, comment.content)
-    );
-    comments.append(row);
+    comments.append(renderComment(post.id, comment));
   }
 
   const form = element("div", "comment-form");
@@ -201,12 +264,27 @@ removeImage.addEventListener("click", () => {
   removingImage = true;
 });
 
+function resetPostEditor() {
+  editingPostId = null;
+  createPostButton.textContent = "Post";
+  cancelPostEdit.hidden = true;
+  postContent.value = "";
+  postLocation.value = "";
+  showImage(null);
+  resetPostLocation();
+}
+
+cancelPostEdit.addEventListener("click", () => {
+  resetPostEditor();
+  postContent.focus();
+});
+
 createPostButton.addEventListener("click", async () => {
   if (createPostButton.disabled) return;
   const content = postContent.value.trim();
   const location = postLocation.value.trim();
   const editing = editingPostId !== null;
-  const controls = [postContent, postLocation, imagePicker, removeImage, createPostButton];
+  const controls = [postContent, postLocation, imagePicker, removeImage, createPostButton, cancelPostEdit];
   controls.forEach(control => { control.disabled = true; });
   uploadStatus.textContent = attachment ? "Checking text and image…" : "Checking text…";
   try {
@@ -223,12 +301,7 @@ createPostButton.addEventListener("click", async () => {
     }
     const response = await fetch(editing ? "/api/posts/" + editingPostId : "/api/posts", request);
     await checkResponse(response);
-    editingPostId = null;
-    createPostButton.textContent = "Post";
-    postContent.value = "";
-    postLocation.value = "";
-    showImage(null);
-    resetPostLocation();
+    resetPostEditor();
     await loadPosts();
   } catch (error) {
     reportFailure(error, "Unable to save your post. Please try again.");
@@ -352,6 +425,7 @@ postList.addEventListener("click", async (event) => {
       postLocation.value = post.location ?? "";
       resetPostLocation();
       editingPostId = post.id;
+      cancelPostEdit.hidden = false;
       createPostButton.textContent = "Save Changes";
 
       postContent.focus();

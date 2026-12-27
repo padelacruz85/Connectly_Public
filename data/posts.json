@@ -1,20 +1,13 @@
 [
   {
-    "id": 1798314905607,
+    "id": 1798338236268,
     "author": "Mika Santos",
     "username": "@mikas",
-    "content": "testing",
+    "content": "REMOVING image from post then Retaining text",
     "location": "",
     "likes": 0,
     "likedBy": [],
-    "comments": [
-      {
-        "id": 1798314914991,
-        "author": "Mika Santos",
-        "username": "@mikas",
-        "content": "asdadasd"
-      }
-    ]
+    "comments": []
   },
   {
     "id": 1,

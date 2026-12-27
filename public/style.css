@@ -280,7 +280,26 @@ body {
   font: inherit;
 }
 
-.submit-comment {
+.comment-editor:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.comment-editor textarea { flex-basis: 100%; min-width: 0; resize: vertical; }
+.edit-comment, .delete-comment, .cancel-comment, #cancel-post-edit {
+  background: #eee;
+  color: #333;
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+.edit-comment, .delete-comment { padding: 4px 0; margin-top: 4px; background: transparent; text-decoration: underline; }
+.delete-comment { color: #a31532; margin-left: 14px; }
+#cancel-post-edit:hover, .cancel-comment:hover { background: #ddd; }
+
+.save-comment, .submit-comment {
   border: 0;
   border-radius: 8px;
   background: #222;

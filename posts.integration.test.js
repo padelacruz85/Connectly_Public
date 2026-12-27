@@ -31,6 +31,55 @@ after(async () => {
   await new Promise(resolve => server.close(resolve));
 });
 
+test("comment authors can edit and delete on any post while other comments remain protected", async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "connectly-comments-"));
+  app.locals.dataDir = dir;
+  t.after(async () => {
+    app.locals.dataDir = originalDir;
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+  const file = path.join(dir, "posts.json");
+  const posts = ["@mikas", "@jamie"].map((username, i) => ({
+    id: i + 1, username, content: "Post", comments: [
+      { id: 7, username: "@mikas", content: "Original" },
+      { id: 8, username: "@jamie", content: "Protected" }
+    ]
+  }));
+  await fs.writeFile(file, JSON.stringify(posts));
+  const moderation = t.mock.method(globalThis, "fetch", async (_, options) =>
+    Response.json({ results: [moderationResult(JSON.parse(options.body).input === "Rejected")] }));
+  const edit = (post, comment, content) => localFetch(
+    `${baseUrl}/api/posts/${post}/comments/${comment}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content, username: "@mikas" })
+    });
+  assert.equal((await edit(1, 8, "Changed")).status, 403);
+  assert.equal((await edit(2, 8, "Changed")).status, 403);
+  assert.equal((await edit(1, 99, "Changed")).status, 404);
+  assert.equal((await edit(1, 7, " ")).status, 400);
+  assert.equal(moderation.mock.callCount(), 0);
+  assert.equal((await edit(2, 7, "Rejected")).status, 422);
+  assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), posts);
+  for (const post of posts) {
+    const response = await edit(post.id, 7, " Updated ");
+    assert.equal(response.status, 200);
+    post.comments[0].content = "Updated";
+    assert.deepEqual(await response.json(), post.comments[0]);
+    assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), posts);
+  }
+  const calls = moderation.mock.callCount();
+  const remove = (post, id) => localFetch(`${baseUrl}/api/posts/${post}/comments/${id}`, { method: "DELETE" });
+  for (const post of posts) {
+    assert.equal((await remove(post.id, 8)).status, 403);
+    assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), posts);
+    assert.equal((await remove(post.id, 7)).status, 200);
+    post.comments.shift();
+    assert.equal((await remove(post.id, 7)).status, 404);
+    assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")), posts);
+  }
+  assert.equal(moderation.mock.callCount(), calls);
+});
+
 test("image validation, moderation, publication and cleanup", async t => {
   const sharp = require("sharp");
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "connectly-images-"));

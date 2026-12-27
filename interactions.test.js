@@ -41,6 +41,83 @@ async function setup() {
   return { context, node, alerts, click };
 }
 
+test("cancel post editing clears pending changes without saving", async () => {
+  const { context, node, click } = await setup();
+  let requests = 0;
+  context.fetch = async () => {
+    requests++;
+    return Response.json([{ id: 1, username: "@mikas", content: "Old", image: "/photo.jpg", location: "Cebu" }]);
+  };
+  await click("edit-post");
+  const cancel = node("#cancel-post-edit");
+  assert.equal(cancel.hidden, false);
+  node("#post-content").value = "Changed";
+  node("#remove-image").click();
+  cancel.click();
+  assert.equal(requests, 1);
+  assert.equal(node("#post-content").value, "");
+  assert.equal(node("#post-location").value, "");
+  assert.equal(node("#image-preview").hidden, true);
+  assert.equal(node("#create-post-button").textContent, "Post");
+  assert.equal(cancel.hidden, true);
+  assert.equal(vm.runInContext("editingPostId", context), null);
+});
+
+test("only owned comments have an editor, and cancel restores the saved text", async () => {
+  const { context } = await setup();
+  context.document.createElement = () => ({
+    children: [], append(...children) { this.children.push(...children); },
+    addEventListener(type, fn) { this[type] = fn; }, setAttribute() {}, focus() {}
+  });
+  const comment = { id: 9, username: "@mikas", content: "Original" };
+  assert.equal(context.renderComment(1, { ...comment, username: "@other" }).children.length, 3);
+  const [, , text, edit, form] = context.renderComment(1, comment).children;
+  const [input, , cancel] = form.children;
+  const requests = [];
+  context.fetch = async (url, options) => {
+    requests.push([url, options.method]);
+    return Response.json(JSON.parse(options.body));
+  };
+  edit.click();
+  input.value = "Discard";
+  cancel.click();
+  assert.equal(form.hidden, true);
+  assert.equal(requests.length, 0);
+  edit.click();
+  assert.equal(input.value, "Original");
+  input.value = "Updated";
+  await form.submit({ preventDefault() {} });
+  assert.deepEqual(requests, [["/api/posts/1/comments/9", "PUT"]]);
+  assert.equal(text.textContent, "Updated");
+});
+
+test("comment deletion requires confirmation and keeps the row on failure", async () => {
+  const { context, alerts } = await setup();
+  context.document.createElement = () => ({
+    children: [], append(...children) { this.children.push(...children); },
+    addEventListener(type, fn) { this[type] = fn; }, setAttribute() {},
+    remove() { this.removed = true; }
+  });
+  const row = context.renderComment(2, { id: 9, username: "@mikas", content: "Mine" });
+  const remove = row.children.find(child => child.className === "delete-comment");
+  const requests = [];
+  context.fetch = async (url, options) => {
+    requests.push([url, options.method]);
+    return requests.length === 1 ? Response.json({ message: "Try again" }, { status: 500 }) : Response.json({});
+  };
+  context.window.confirm = () => false;
+  await remove.click();
+  assert.equal(requests.length, 0);
+  context.window.confirm = () => true;
+  await remove.click();
+  assert.equal(alerts.pop(), "Try again");
+  assert.equal(row.removed, undefined);
+  assert.equal(remove.disabled, false);
+  await remove.click();
+  assert.deepEqual(requests[1], ["/api/posts/2/comments/9", "DELETE"]);
+  assert.equal(row.removed, true);
+});
+
 test("image preview and draft survive rejection and clear after retry", async () => {
   const { context, node, alerts } = await setup();
   const picker = node("#post-image");

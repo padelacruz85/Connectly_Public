@@ -82,7 +82,7 @@ function transformModeration(result) {
 async function moderationMiddleware(req, res, next) {
   const input = typeof req.body?.content === "string" ? req.body.content.trim() : "";
   if (!input) {
-    const label = /\/comments\/?$/.test(req.path) ? "Comment" : "Post";
+    const label = /\/comments(?:\/[^/]+)?\/?$/.test(req.path) ? "Comment" : "Post";
     return res.status(400).json({ message: label + " content is required." });
   }
 

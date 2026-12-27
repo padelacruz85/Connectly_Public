@@ -350,6 +350,47 @@ app.post("/api/posts/:id/like", (req, res) => {
   });
 });
 
+async function loadOwnedComment(req, res) {
+  try {
+    const file = path.join(app.locals.dataDir, "posts.json");
+    const posts = JSON.parse(await fs.promises.readFile(file, "utf8"));
+    const post = posts.find(item => item.id === Number(req.params.id));
+    const comment = post?.comments?.find(item => item.id === Number(req.params.commentId));
+    if (!comment) {
+      res.status(404).json({ message: "Comment not found." });
+    } else if (comment.username !== "@mikas") {
+      const action = req.method === "DELETE" ? "delete" : "edit";
+      res.status(403).json({ message: `You can only ${action} your own comments.` });
+    } else {
+      return { posts, post, comment };
+    }
+  } catch {
+    res.status(500).json({ message: "Unable to load comments." });
+  }
+}
+
+app.delete("/api/posts/:id/comments/:commentId", async (req, res) => {
+  const current = await loadOwnedComment(req, res);
+  if (!current) return;
+  const { posts, post, comment } = current;
+  post.comments.splice(post.comments.indexOf(comment), 1);
+  return savePosts(req, res, posts, { message: "Comment deleted." });
+});
+
+app.put("/api/posts/:id/comments/:commentId",
+  async (req, res, next) => {
+    if (await loadOwnedComment(req, res)) next();
+  },
+  moderationMiddleware,
+  async (req, res) => {
+    // Reload after moderation to preserve changes made during the external request.
+    const current = await loadOwnedComment(req, res);
+    if (!current) return;
+    current.comment.content = res.locals.content;
+    return savePosts(req, res, current.posts, current.comment);
+  }
+);
+
 app.post("/api/posts/:id/comments", moderationMiddleware, (req, res) => {
   const postsPath = path.join(app.locals.dataDir, "posts.json");
   const usersPath = path.join(app.locals.dataDir, "users.json");
